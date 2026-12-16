@@ -1,4 +1,6 @@
+import json
 import os
+import re
 
 import app as app_module
 from app import app, build_stream_response
@@ -50,7 +52,7 @@ def test_player_page_offers_1080p_and_extended_playback_controls(monkeypatch):
     token = "a" * 32
     monkeypatch.setattr(app_module, "get_stream_file", lambda _token: {"file_path": "/tmp/video.mp4"})
     monkeypatch.setattr(app_module, "get_public_base_url", lambda: "https://example.com")
-    monkeypatch.setattr(app_module, "get_stream_entry", lambda _token: {})
+    monkeypatch.setattr(app_module, "get_stream_entry", lambda _token: {"status": "approved"})
 
     response = app.test_client().get(f"/player/{token}")
 
@@ -74,6 +76,7 @@ def test_1080p_quality_endpoint_serves_variant(monkeypatch, tmp_path):
     variant = tmp_path / "1080p.mp4"
     variant.write_bytes(b"fake mp4")
     monkeypatch.setattr(app_module, "get_stream_file", lambda _token: {"file_path": "/tmp/video.mp4"})
+    monkeypatch.setattr(app_module, "get_stream_entry", lambda _token: {"status": "approved"})
     monkeypatch.setattr(app_module, "build_quality_variant", lambda _path, _token, quality: str(variant) if quality == "1080p" else None)
 
     response = app.test_client().get(f"/stream/{token}/1080p")
@@ -154,3 +157,72 @@ def test_telegram_watch_page_rejects_external_embed_url(monkeypatch):
     response = app.test_client().get("/study/watch/tg-invalid")
 
     assert response.status_code == 404
+
+
+def test_admin_approves_pending_link_and_persists_folder_and_category(monkeypatch, tmp_path):
+    token = "c" * 32
+    catalog_path = tmp_path / "catalog.json"
+    entry = {
+        "token": token,
+        "title": "Pending lesson",
+        "description": "Review me",
+        "subject": "General",
+        "category": "General",
+        "folder": "General",
+        "status": "pending",
+        "timestamp": "2026-12-16 03:00:00",
+        "player_url": f"https://example.com/player/{token}",
+        "stream_url": f"https://example.com/stream/{token}",
+    }
+    catalog_path.write_text(json.dumps([entry]), encoding="utf-8")
+    media_path = tmp_path / "lesson.mp4"
+    media_path.write_bytes(b"video")
+    monkeypatch.setenv("STREAM_CATALOG_FILE", str(catalog_path))
+    monkeypatch.setattr(
+        app_module,
+        "get_stream_file",
+        lambda _token: {"file_path": str(media_path)},
+    )
+    client = app.test_client()
+
+    assert client.get("/study").get_data(as_text=True).find("Pending lesson") == -1
+    assert client.get(f"/player/{token}").status_code == 404
+    assert client.get(f"/stream/{token}").status_code == 404
+    assert client.post(
+        f"/admin/update/{token}",
+        data={"status": "approved", "csrf_token": "invalid"},
+    ).status_code == 403
+
+    with client.session_transaction() as admin_session:
+        admin_session["is_admin"] = True
+    assert client.get(f"/admin/preview/{token}").status_code == 302
+    assert client.get(f"/player/{token}").status_code == 200
+    dashboard = client.get("/admin/dashboard")
+    dashboard_html = dashboard.get_data(as_text=True)
+    assert "Pending lesson" in dashboard_html
+    csrf_token = re.search(
+        r'name="csrf_token" value="([^"]+)"',
+        dashboard_html,
+    ).group(1)
+
+    response = client.post(
+        f"/admin/update/{token}",
+        data={
+            "csrf_token": csrf_token,
+            "title": "Approved lesson",
+            "subject": "Science",
+            "category": "Biology",
+            "folder": "Cells",
+            "description": "Approved for study",
+            "status": "approved",
+        },
+    )
+
+    assert response.status_code == 302
+    persisted_entry = json.loads(catalog_path.read_text(encoding="utf-8"))[0]
+    assert persisted_entry["status"] == "approved"
+    assert persisted_entry["category"] == "Biology"
+    assert persisted_entry["folder"] == "Cells"
+    assert client.get("/study?folder=Cells").status_code == 200
+    assert "Approved lesson" in client.get("/study?folder=Cells").get_data(as_text=True)
+    assert client.get(f"/player/{token}").status_code == 200

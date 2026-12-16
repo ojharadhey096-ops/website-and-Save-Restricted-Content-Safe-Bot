@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import safe_repo.core.media_links as media_links
 from safe_repo.core.media_links import (
     add_youtube_catalog_entry,
     add_telegram_stream_entry,
@@ -70,6 +71,66 @@ def test_append_stream_link_stores_catalog_entry(tmp_path):
     assert len(entries) == 1
     assert entries[0]["subject"] == "Movie"
     assert entries[0]["token"] == "demo"
+    assert entries[0]["status"] == "pending"
+
+
+def test_append_stream_link_deduplicates_player_urls(tmp_path):
+    catalog_path = tmp_path / "catalog.json"
+    archive_path = tmp_path / "links.txt"
+    append_stream_link(
+        "https://example.com/player/same",
+        "https://example.com/stream/first",
+        archive_path=str(archive_path),
+        catalog_path=str(catalog_path),
+        token="first",
+    )
+    append_stream_link(
+        "https://example.com/player/same",
+        "https://example.com/stream/second",
+        archive_path=str(archive_path),
+        catalog_path=str(catalog_path),
+        token="second",
+    )
+
+    entries = read_stream_entries(catalog_path=str(catalog_path))
+    assert len(entries) == 1
+    assert entries[0]["token"] == "first"
+
+
+def test_stream_data_dir_migrates_existing_files_and_keeps_target_files(tmp_path, monkeypatch):
+    legacy_repo = tmp_path / "legacy" / "mongo"
+    legacy_repo.mkdir(parents=True)
+    legacy_repo.joinpath("stream_links.txt").write_text("legacy links", encoding="utf-8")
+    legacy_repo.joinpath("stream_catalog.json").write_text('[{"token":"old"}]', encoding="utf-8")
+    legacy_cache = tmp_path / "legacy" / "core" / "stream_cache"
+    legacy_cache.mkdir(parents=True)
+    legacy_cache.joinpath("old_video.mp4").write_bytes(b"old media")
+    monkeypatch.setattr(
+        "safe_repo.core.media_links._get_shared_repo_dir",
+        lambda: legacy_repo,
+    )
+    monkeypatch.setattr(
+        "safe_repo.core.media_links.__file__",
+        str(tmp_path / "legacy" / "core" / "media_links.py"),
+    )
+    data_dir = tmp_path / "persistent"
+    data_dir.mkdir()
+    catalog_target = data_dir / "stream_catalog.json"
+    catalog_target.write_text('[{"token":"new"}]', encoding="utf-8")
+    monkeypatch.setenv("STREAM_DATA_DIR", str(data_dir))
+    monkeypatch.delenv("STREAM_LINKS_FILE", raising=False)
+    monkeypatch.delenv("STREAM_CATALOG_FILE", raising=False)
+    monkeypatch.delenv("STREAM_CACHE_DIR", raising=False)
+    monkeypatch.setattr("safe_repo.core.media_links._STREAM_CACHE_DIR", None)
+
+    assert read_stream_entries() == [{"token": "new"}]
+    assert catalog_target.read_text(encoding="utf-8") == '[{"token":"new"}]'
+    catalog_target.unlink()
+    assert Path(media_links.get_catalog_path()).read_text(encoding="utf-8") == '[{"token":"old"}]'
+    assert legacy_repo.joinpath("stream_catalog.json").exists()
+    assert Path(media_links.get_archive_path()).read_text(encoding="utf-8") == "legacy links"
+    assert media_links._get_cache_dir() == str(data_dir / "stream_cache")
+    assert (data_dir / "stream_cache" / "old_video.mp4").read_bytes() == b"old media"
 
 
 def test_find_stream_entry_by_content_hash(tmp_path):
@@ -134,6 +195,7 @@ def test_telegram_stream_entry_creates_website_player_and_deduplicates(tmp_path)
     assert len(entries) == 1
     assert entries[0]["source"] == "telegram"
     assert entries[0]["telegram_url"] == "https://t.me/streamchannel/2764?embed=1"
+    assert entries[0]["status"] == "pending"
 
 
 def test_add_youtube_catalog_entry_is_public_and_idempotent(tmp_path):
@@ -162,6 +224,7 @@ def test_add_youtube_catalog_entry_is_public_and_idempotent(tmp_path):
     assert entries[0]["youtube_video_id"] == "abcdefghijk"
     assert entries[0]["description"].startswith("Folder: YouTube")
     assert entries[0]["player_url"] == "https://study.example/study/watch/yt-abcdefghijk"
+    assert entries[0]["status"] == "pending"
 
 
 def test_add_youtube_catalog_entry_does_not_overwrite_invalid_catalog(tmp_path):

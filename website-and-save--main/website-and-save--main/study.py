@@ -77,7 +77,7 @@ def load_catalog_entries(catalog_path: Optional[str] = None) -> List[Dict[str, A
         category = str(raw_entry.get("category") or raw_entry.get("class") or "General").strip() or "General"
         title = str(raw_entry.get("title") or subject or "Untitled").strip() or "Untitled"
         description = str(raw_entry.get("description") or "").strip()
-        folder_name = _extract_folder_name(description)
+        folder_name = str(raw_entry.get("folder") or "").strip() or _extract_folder_name(description)
         stream_url = str(raw_entry.get("stream_url") or "").strip()
         player_url = str(raw_entry.get("player_url") or "").strip()
         source = str(raw_entry.get("source") or "").strip().lower()
@@ -88,6 +88,7 @@ def load_catalog_entries(catalog_path: Optional[str] = None) -> List[Dict[str, A
         entries.append(
             {
                 "token": token,
+                "status": str(raw_entry.get("status") or "approved").strip().lower(),
                 "title": title,
                 "description": description,
                 "folder": folder_name,
@@ -114,7 +115,10 @@ def load_catalog_entries(catalog_path: Optional[str] = None) -> List[Dict[str, A
 
 def build_video_index(catalog_path: Optional[str] = None, subject: Optional[str] = None, date: Optional[str] = None, q: Optional[str] = None, folder: Optional[str] = None) -> Dict[str, Any]:
     """Build a study-site index from catalog entries and optional filters."""
-    videos = load_catalog_entries(catalog_path)
+    videos = [
+        video for video in load_catalog_entries(catalog_path)
+        if video.get("status") == "approved"
+    ]
 
     subject_param = (subject or "").strip()
     date_param = (date or "").strip()

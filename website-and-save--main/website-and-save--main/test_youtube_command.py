@@ -87,7 +87,7 @@ def test_youtube_link_is_published_to_the_public_site(monkeypatch):
     assert len(replies) == 1
     text, options = replies[0]
     assert "Sample &lt;video&gt;" in text
-    assert "YouTube folder" in text
+    assert "approval" in text.lower()
     assert options["reply_markup"].inline_keyboard[0][0].url == (
         "https://study.example/study/watch/yt-abcdefghijk"
     )

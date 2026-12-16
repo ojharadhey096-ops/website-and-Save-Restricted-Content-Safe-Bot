@@ -24,9 +24,10 @@ This branch uses Pyrogram V2. A user session login is required for Telegram mess
 - **`yt`**: Add a YouTube link to the public website as an official embed, or search videos.
 
 The bot owner can use `/yt <YouTube video link>` or send a YouTube video URL directly to the
-bot in a private chat to add it to the website's **YouTube** folder and get a website player
-URL. The page embeds the original YouTube player: playback still uses YouTube, and the bot does
-not download or re-upload the video. YouTube playback speeds depend on the official player;
+bot in a private chat to submit it for review and get its preview URL. New generated media and
+YouTube links stay private until an admin approves them in `/admin/dashboard`. The page embeds
+the original YouTube player: playback still uses YouTube, and the bot does not download or
+re-upload the video. YouTube playback speeds depend on the official player;
 site-hosted videos in the website player support speeds up to 4×, 10-second skip controls, and
 mobile media-session seek controls where the browser supports them. To search by keywords, set a
 YouTube Data API v3 key in the `YOUTUBE_API_KEY` deployment environment variable.
@@ -34,6 +35,15 @@ Direct media links use the website cache up to `MAX_STREAM_FILE_SIZE_MB` (defaul
 configure `PUBLIC_BASE_URL` for the public player address. If downloading or caching fails, the
 bot tries posting to the public stream channel; the bot needs permission to post there. Duplicate
 uploads return their existing link instead of adding another catalog item.
+
+For Railway persistent storage, mount the volume at `/app/data` and set
+`STREAM_DATA_DIR=/app/data`. The app stores `stream_catalog.json`, `stream_links.txt`, and
+`stream_cache/` there, creating missing directories as needed. When a destination file is absent,
+existing files from the legacy locations are copied without deleting or replacing either copy;
+explicit `STREAM_CATALOG_FILE`, `STREAM_LINKS_FILE`, or `STREAM_CACHE_DIR` values still take
+precedence. Configure `STUDY_ADMIN_USERNAME` and `STUDY_ADMIN_PASSWORD` before deployment, then
+sign in at `/admin/login`. Status-less entries from an existing catalog remain public for
+backwards compatibility; newly generated entries are pending until an admin approves them.
 
 ## Background processing and Railway
 

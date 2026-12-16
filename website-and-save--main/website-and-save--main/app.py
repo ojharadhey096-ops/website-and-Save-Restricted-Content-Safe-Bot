@@ -18,7 +18,17 @@ from safe_repo.core.media_links import (
   read_stream_entries,
   get_stream_entry,
 )
-from safe_repo.web.admin import admin_dashboard_view, admin_login_view, admin_logout_view, toggle_featured_view, toggle_trending_view, delete_entry_view
+from safe_repo.web.admin import (
+    admin_dashboard_view,
+    admin_login_view,
+    admin_logout_view,
+    admin_preview_view,
+    admin_update_entry_view,
+    delete_entry_view,
+    is_admin,
+    toggle_featured_view,
+    toggle_trending_view,
+)
 from safe_repo.web.study import build_public_study_url, build_video_index, load_catalog_entries
 
 app = Flask(__name__)
@@ -273,28 +283,39 @@ def study_home():
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Study Platform</title>
         <style>
-          body { margin:0; font-family:Inter, Arial, sans-serif; background:#0f172a; color:#f8fafc; }
-          .wrap { max-width: 1200px; margin:0 auto; padding:24px; }
-          .topbar { position:sticky; top:0; z-index:20; display:flex; justify-content:space-between; align-items:center; padding:12px 16px; margin:0 auto 16px; max-width:1200px; border-radius:999px; background:rgba(2,6,23,0.75); border:1px solid rgba(148,163,184,0.25); backdrop-filter:blur(12px); }
-          .topbar a { color:white; text-decoration:none; margin-right:12px; font-weight:600; }
+          :root { color-scheme:dark; --bg:#080d18; --panel:#111a2b; --line:#263752; --text:#edf4ff; --muted:#9aabc5; --mint:#82e2c2; --blue:#92baff; }
+          * { box-sizing:border-box; }
+          body { margin:0; font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; background:radial-gradient(ellipse at 50% -18%,#203a5b 0,var(--bg) 58%); color:var(--text); min-height:100vh; }
+          a { color:var(--blue); }
+          .wrap { max-width:1320px; margin:0 auto; padding:26px 22px 56px; }
+          .topbar { position:sticky; top:10px; z-index:20; display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 18px; margin:10px auto 16px; max-width:1320px; border-radius:16px; background:rgba(12,20,34,.92); border:1px solid var(--line); box-shadow:0 12px 34px #0003; }
+          .topbar a { color:var(--text); text-decoration:none; margin-right:14px; font-weight:650; }
           .topbar .right { display:flex; align-items:center; gap:10px; }
-          .theme-toggle { border:none; border-radius:999px; padding:8px 10px; background:#2563eb; color:white; cursor:pointer; }
-          .hero { padding:28px; border-radius:24px; background:linear-gradient(135deg,#1d4ed8,#2563eb); box-shadow:0 20px 45px rgba(0,0,0,0.24); }
-          .grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); margin-top:16px; }
-          .card { background:#111827; border:1px solid #334155; border-radius:18px; padding:16px; }
-          .card h3 { margin-top:0; }
-          .pill { display:inline-block; background:#1d4ed8; padding:4px 8px; border-radius:999px; font-size:0.8rem; margin:4px 4px 0 0; }
-          .pill.secondary { background:#0f766e; }
-          .list a { color:#93c5fd; text-decoration:none; display:block; padding:6px 0; border-bottom:1px solid #1f2937; }
+          .theme-toggle { border:1px solid #405876; border-radius:10px; padding:8px 11px; background:#182640; color:var(--text); cursor:pointer; }
+          .hero { padding:clamp(22px,4vw,42px); border-radius:24px; background:linear-gradient(125deg,#142c40,#183d4b 52%,#1d3454); border:1px solid #31516a; box-shadow:0 22px 55px #0004; }
+          .hero h1 { margin:0 0 8px; font-size:clamp(30px,5vw,48px); letter-spacing:-.04em; }
+          .hero p { color:#c1d5e5; max-width:680px; }
+          .hero form { align-items:center; }
+          .hero input,.hero button,.hero form a { min-height:42px; border-radius:11px!important; }
+          .hero input { border:1px solid #476078!important; background:#0c1a28!important; color:var(--text); }
+          .hero input:focus-visible,.hero button:focus-visible,.topbar a:focus-visible,.list a:focus-visible { outline:2px solid var(--mint); outline-offset:3px; }
+          .grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); margin-top:18px; }
+          .card { background:linear-gradient(155deg,#121d30,#0e1726); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 10px 24px #0002; }
+          .card h3 { margin:0 0 12px; letter-spacing:-.02em; }
+          .pill { display:inline-flex; align-items:center; background:#1b3652; color:#d5ecff; padding:6px 10px; border-radius:999px; font-size:.82rem; margin:4px 4px 0 0; border:1px solid #2e5374; }
+          .pill.secondary { background:#173b39; color:#c4f4e3; border-color:#2a6555; }
+          .list a { color:var(--text); text-decoration:none; display:block; padding:12px 2px; border-bottom:1px solid #24334b; }
+          .list a:hover { color:var(--mint); }
           .list a:last-child { border-bottom:none; }
           .stat { font-size:1.2rem; font-weight:bold; }
-          .muted { color:#94a3b8; font-size:0.92rem; }
-          body[data-theme="light"] { background:#f8fafc; color:#0f172a; }
-          body[data-theme="light"] .card,
-          body[data-theme="light"] .hero { background:#ffffff; color:#0f172a; border-color:#dbeafe; }
-          body[data-theme="light"] .muted { color:#475569; }
-          body[data-theme="light"] .topbar { background:rgba(255,255,255,0.9); border-color:#dbeafe; }
-          body[data-theme="light"] .topbar a { color:#0f172a; }
+          .muted { color:var(--muted); font-size:.92rem; }
+          body[data-theme="light"] { color-scheme:light; background:#f2f6fb; color:#122035; }
+          body[data-theme="light"] .card,body[data-theme="light"] .hero { background:#fff; color:#122035; border-color:#d5e0ed; }
+          body[data-theme="light"] .muted { color:#52647c; }
+          body[data-theme="light"] .topbar { background:#ffffffed; border-color:#d5e0ed; }
+          body[data-theme="light"] .topbar a,body[data-theme="light"] .list a { color:#122035; }
+          body[data-theme="light"] .hero p { color:#465b74; }
+          @media(max-width:600px) { .wrap{padding:16px 12px 36px}.topbar{top:6px;margin:6px 8px 14px;padding:10px 12px}.topbar a{margin-right:8px}.hero{border-radius:18px} }
         </style>
       </head>
       <body>
@@ -431,22 +452,32 @@ def admin_dashboard():
     return admin_dashboard_view()
 
 
+@app.route('/admin/update/<token>', methods=['POST'])
+def admin_update_entry(token):
+    return admin_update_entry_view(token)
+
+
+@app.route('/admin/preview/<token>')
+def admin_preview(token):
+    return admin_preview_view(token)
+
+
 @app.route('/admin/logout')
 def admin_logout():
     return admin_logout_view()
 
 
-@app.route('/admin/toggle-featured/<token>')
+@app.route('/admin/toggle-featured/<token>', methods=['POST'])
 def admin_toggle_featured(token):
     return toggle_featured_view(token)
 
 
-@app.route('/admin/toggle-trending/<token>')
+@app.route('/admin/toggle-trending/<token>', methods=['POST'])
 def admin_toggle_trending(token):
     return toggle_trending_view(token)
 
 
-@app.route('/admin/delete/<token>')
+@app.route('/admin/delete/<token>', methods=['POST'])
 def admin_delete_entry(token):
     return delete_entry_view(token)
 
@@ -461,6 +492,8 @@ def study_watch_page(token):
             break
 
     if not video:
+        abort(404)
+    if str(video.get("status") or "approved").lower() != "approved" and not is_admin():
         abort(404)
     if video.get("source") == "youtube" and not re.fullmatch(
         r"[A-Za-z0-9_-]{11}", video.get("youtube_video_id") or ""
@@ -589,6 +622,10 @@ def catalog_page():
     date_filter = (request.args.get('date') or '').strip()
     search_query = (request.args.get('q') or '').strip().lower()
     entries = read_stream_entries()
+    entries = [
+        entry for entry in entries
+        if str(entry.get("status") or "approved").lower() == "approved"
+    ]
 
     filtered = []
     for entry in entries:
@@ -770,11 +807,23 @@ def build_quality_variant(source_path, token, quality):
     return str(output_path)
 
 
+def _require_published_or_admin(token):
+    catalog_entry = get_stream_entry(token)
+    if not catalog_entry:
+        abort(404)
+    if (
+        str(catalog_entry.get("status") or "approved").lower() != "approved"
+        and not is_admin()
+    ):
+        abort(404)
+
+
 @app.route('/stream/<token>')
 def stream_media(token):
     """Serve a cached media file as a direct HTTP stream."""
     if not re.fullmatch(r"[a-f0-9]{32}", token):
         abort(404)
+    _require_published_or_admin(token)
     entry = get_stream_file(token)
     if not entry:
         abort(404)
@@ -792,6 +841,7 @@ def stream_quality(token, quality):
         abort(404)
     if quality not in QUALITY_HEIGHTS:
         abort(404)
+    _require_published_or_admin(token)
     entry = get_stream_file(token)
     if not entry:
         abort(404)
@@ -812,6 +862,7 @@ def player_page(token):
     """Render a responsive player with quality and external-player controls."""
     if not re.fullmatch(r"[a-f0-9]{32}", token):
         abort(404)
+    _require_published_or_admin(token)
     entry = get_stream_file(token)
     if not entry:
         abort(404)

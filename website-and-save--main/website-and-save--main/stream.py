@@ -400,22 +400,24 @@ def build_public_study_link(metadata=None, base_url=None):
 
 
 def build_stream_reply_text(public_link, study_url=None):
-    """Build a Telegram reply that includes both player and website links."""
+    """Build a Telegram reply for a link awaiting publication approval."""
     lines = [
-        "✅ **Stream link ready**",
+        "⏳ **Link sent for admin approval**",
         "",
         f"📺 Player: {public_link['player_url']}",
+        "",
+        "Admin approve karne ke baad hi website par public hoga.",
     ]
     if public_link.get("stream_url"):
         lines.extend([
             f"🔗 Direct Stream: {public_link['stream_url']}",
             "",
-            "🌐 Website par video online dekh sakte hain.",
+            "🌐 Approval ke baad website par video online dekha ja sakega.",
         ])
     elif public_link.get("source") == "telegram":
         lines.extend([
             "",
-            "🌐 Website player par video online dekh sakte hain.",
+            "🌐 Approval ke baad website player par video dekha ja sakega.",
         ])
     if study_url and study_url != public_link["player_url"]:
         lines.extend([

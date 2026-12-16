@@ -306,3 +306,46 @@ def test_build_video_index_filters_by_folder(tmp_path):
 
     index = build_video_index(str(catalog_path), subject="Physics", folder="Mechanics")
     assert [video["token"] for video in index["videos"]] == ["one"]
+
+
+def test_build_video_index_only_includes_approved_links(tmp_path):
+    catalog_path = tmp_path / "catalog.json"
+    catalog_path.write_text(json.dumps([
+        {
+            "token": "approved",
+            "title": "Public lesson",
+            "subject": "Science",
+            "category": "Biology",
+            "folder": "Cells",
+            "status": "approved",
+        },
+        {
+            "token": "pending",
+            "title": "Waiting lesson",
+            "subject": "Science",
+            "category": "Biology",
+            "folder": "Cells",
+            "status": "pending",
+        },
+        {
+            "token": "rejected",
+            "title": "Private lesson",
+            "subject": "Science",
+            "category": "Chemistry",
+            "folder": "Atoms",
+            "status": "rejected",
+        },
+        {
+            "token": "legacy",
+            "title": "Existing lesson",
+            "subject": "History",
+            "category": "History",
+            "description": "Folder: Archive",
+        },
+    ]), encoding="utf-8")
+
+    index = build_video_index(str(catalog_path))
+
+    assert {video["token"] for video in index["videos"]} == {"approved", "legacy"}
+    assert {category["name"] for category in index["categories"]} == {"Biology", "History"}
+    assert {folder["name"] for folder in index["folders"]} == {"Cells", "Archive"}

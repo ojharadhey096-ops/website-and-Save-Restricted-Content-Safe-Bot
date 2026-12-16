@@ -19,6 +19,52 @@ def _get_shared_repo_dir():
     return Path(__file__).resolve().parent / "mongo"
 
 
+def _get_stream_data_dir():
+    data_dir = os.environ.get("STREAM_DATA_DIR")
+    if not data_dir:
+        return None
+    path = Path(data_dir).expanduser()
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _copy_file_if_missing(source, destination):
+    source = Path(source)
+    destination = Path(destination)
+    if not source.is_file() or destination.exists():
+        return
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=destination.parent,
+            prefix=f".{destination.name}.",
+            suffix=".migration",
+            delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+        shutil.copy2(source, temporary_path)
+        try:
+            os.link(temporary_path, destination)
+        except FileExistsError:
+            pass
+    finally:
+        if temporary_path:
+            temporary_path.unlink(missing_ok=True)
+
+
+def _migrate_cache_files(source_dir, destination_dir):
+    source_dir = Path(source_dir)
+    destination_dir = Path(destination_dir)
+    if not source_dir.is_dir() or source_dir.resolve() == destination_dir.resolve():
+        return
+    for source in source_dir.rglob("*"):
+        if source.is_file():
+            relative_path = source.relative_to(source_dir)
+            _copy_file_if_missing(source, destination_dir / relative_path)
+
+
 def _get_cache_dir(cache_dir=None):
     global _STREAM_CACHE_DIR
 
@@ -26,18 +72,19 @@ def _get_cache_dir(cache_dir=None):
         _STREAM_CACHE_DIR = str(Path(cache_dir).expanduser())
         return _STREAM_CACHE_DIR
 
-    if _STREAM_CACHE_DIR:
-        return _STREAM_CACHE_DIR
-
     env_dir = os.environ.get("STREAM_CACHE_DIR")
     if env_dir:
-        _STREAM_CACHE_DIR = str(Path(env_dir).expanduser())
-        return _STREAM_CACHE_DIR
+        cache_path = Path(env_dir).expanduser()
+    elif data_dir := _get_stream_data_dir():
+        cache_path = data_dir / "stream_cache"
+        _migrate_cache_files(Path(__file__).resolve().parent / "stream_cache", cache_path)
+    elif _STREAM_CACHE_DIR:
+        cache_path = Path(_STREAM_CACHE_DIR)
+    else:
+        cache_path = Path(__file__).resolve().parent / "stream_cache"
 
-    base_dir = Path(__file__).resolve().parent / "stream_cache"
-    base_dir.mkdir(parents=True, exist_ok=True)
-    _STREAM_CACHE_DIR = str(base_dir)
-    return _STREAM_CACHE_DIR
+    cache_path.mkdir(parents=True, exist_ok=True)
+    return str(cache_path)
 
 
 def get_public_base_url(base_url=None):
@@ -122,6 +169,11 @@ def get_archive_path(archive_path=None):
     if env_path:
         return str(Path(env_path).expanduser())
 
+    if data_dir := _get_stream_data_dir():
+        archive_path = data_dir / "stream_links.txt"
+        _copy_file_if_missing(_get_shared_repo_dir() / "stream_links.txt", archive_path)
+        return str(archive_path)
+
     repo_dir = _get_shared_repo_dir()
     repo_dir.mkdir(parents=True, exist_ok=True)
     return str(repo_dir / "stream_links.txt")
@@ -135,6 +187,11 @@ def get_catalog_path(catalog_path=None):
     env_path = os.environ.get("STREAM_CATALOG_FILE")
     if env_path:
         return str(Path(env_path).expanduser())
+
+    if data_dir := _get_stream_data_dir():
+        catalog_path = data_dir / "stream_catalog.json"
+        _copy_file_if_missing(_get_shared_repo_dir() / "stream_catalog.json", catalog_path)
+        return str(catalog_path)
 
     repo_dir = _get_shared_repo_dir()
     repo_dir.mkdir(parents=True, exist_ok=True)
@@ -173,7 +230,10 @@ def append_stream_link(
         "token": token or os.path.basename(player_url).split("/")[-1],
         "player_url": player_url,
         "stream_url": stream_url,
+        "status": "pending",
     }
+    if folder:
+        entry["folder"] = folder
     if folder and not any(
         line.strip().lower().startswith(("folder:", "topic:"))
         for line in entry["description"].splitlines()
@@ -197,6 +257,19 @@ def append_stream_link(
             for existing in entries:
                 if existing.get("content_hash") == content_hash:
                     return {"duplicate": True, "entry": existing}
+        if any(
+            existing.get("token") == entry["token"]
+            or (
+                player_url
+                and existing.get("player_url") == player_url
+            )
+            or (
+                stream_url
+                and existing.get("stream_url") == stream_url
+            )
+            for existing in entries
+        ):
+            return str(archive_file)
 
         entries.append(entry)
         temporary_path = None
@@ -292,6 +365,7 @@ def add_telegram_stream_entry(
         "token": token,
         "player_url": player_url,
         "stream_url": "",
+        "status": "pending",
     }
     if content_hash:
         entry["content_hash"] = content_hash
@@ -319,6 +393,14 @@ def add_telegram_stream_entry(
                     }
 
         for existing in entries:
+            if existing.get("token") == token:
+                return {
+                    "token": existing.get("token", token),
+                    "player_url": existing.get("player_url", player_url),
+                    "telegram_url": existing.get("telegram_url", telegram_url),
+                    "added": False,
+                    "duplicate": True,
+                }
             if (
                 existing.get("source") == "telegram"
                 and existing.get("telegram_url") == telegram_url
@@ -387,6 +469,8 @@ def add_youtube_catalog_entry(video_id, title, channel, base_url=None, catalog_p
         "token": token,
         "player_url": player_url,
         "stream_url": "",
+        "status": "pending",
+        "folder": "YouTube",
     }
 
     with _CATALOG_WRITE_LOCK:
@@ -401,7 +485,13 @@ def add_youtube_catalog_entry(video_id, title, channel, base_url=None, catalog_p
             entries = []
 
         for existing in entries:
-            if existing.get("source") == "youtube" and existing.get("youtube_video_id") == video_id:
+            if (
+                existing.get("token") == token
+                or (
+                    existing.get("source") == "youtube"
+                    and existing.get("youtube_video_id") == video_id
+                )
+            ):
                 existing_token = str(existing.get("token") or token)
                 existing_url = str(existing.get("player_url") or player_url)
                 return {
@@ -450,6 +540,58 @@ def read_stream_entries(catalog_path=None):
     except Exception:
         pass
     return []
+
+
+def _write_catalog_unlocked(catalog_file, entries):
+    if not isinstance(entries, list) or any(not isinstance(item, dict) for item in entries):
+        raise ValueError("The study catalog has an unsupported format.")
+
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=catalog_file.parent,
+            prefix=f".{catalog_file.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary_path = handle.name
+            json.dump(entries, handle, indent=2, ensure_ascii=False)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary_path, catalog_file)
+    except OSError:
+        if temporary_path and os.path.exists(temporary_path):
+            os.remove(temporary_path)
+        raise
+
+
+def write_stream_entries(entries, catalog_path=None):
+    """Atomically persist catalog entries without discarding unrelated metadata."""
+    catalog_file = Path(get_catalog_path(catalog_path))
+    catalog_file.parent.mkdir(parents=True, exist_ok=True)
+    with _CATALOG_WRITE_LOCK:
+        _write_catalog_unlocked(catalog_file, entries)
+
+
+def update_stream_entries(updater, catalog_path=None):
+    """Apply a catalog update while excluding concurrent link-generation writes."""
+    catalog_file = Path(get_catalog_path(catalog_path))
+    catalog_file.parent.mkdir(parents=True, exist_ok=True)
+    with _CATALOG_WRITE_LOCK:
+        if catalog_file.exists():
+            try:
+                entries = json.loads(catalog_file.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as error:
+                raise ValueError("The study catalog could not be read; refusing to overwrite it.") from error
+            if not isinstance(entries, list) or any(not isinstance(item, dict) for item in entries):
+                raise ValueError("The study catalog has an unsupported format.")
+        else:
+            entries = []
+        result = updater(entries)
+        _write_catalog_unlocked(catalog_file, entries)
+        return result
 
 
 def read_stream_links(archive_path=None):
