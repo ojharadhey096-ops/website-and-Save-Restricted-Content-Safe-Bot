@@ -57,10 +57,17 @@ def test_homepage_uses_hindi_labels_and_responsive_devanagari_font():
     assert '<html lang="hi">' in page
     assert "आपकी डिजिटल पाठशाला" in page
     assert "🔎 खोजें" in page
+    assert 'href="/admin/login">Admin Login</a>' in page
+    assert "Math.random() * 360" in page
+    assert "filter:blur(78px)" in page
 
     study_page = client.get("/study")
     assert study_page.status_code == 200
-    assert "आपकी अध्ययन सामग्री" in study_page.get_data(as_text=True)
+    study_html = study_page.get_data(as_text=True)
+    assert "आपकी अध्ययन सामग्री" in study_html
+    assert 'href="/admin/login">Admin Login</a>' in study_html
+    assert "Math.random() * 360" in study_html
+    assert "filter:blur(78px)" in study_html
 
 
 def test_study_page_shows_thumbnail_cards_and_fallbacks(monkeypatch):
@@ -92,7 +99,7 @@ def test_study_page_shows_thumbnail_cards_and_fallbacks(monkeypatch):
             "trending": [fallback_video],
             "subjects": [],
             "categories": [],
-            "folders": [],
+            "folders": [{"name": "Mechanics", "count": 1}],
             "playlists": [],
             "filter_summary": {},
         },
@@ -107,6 +114,10 @@ def test_study_page_shows_thumbnail_cards_and_fallbacks(monkeypatch):
     assert "Ch" in page
     assert 'href="/study/watch/thumb"' in page
     assert 'href="/study/watch/fallback"' in page
+    assert 'href="/study?folder=Mechanics"' in page
+    assert "No folders yet" not in page
+    assert "खास वीडियो" not in page
+    assert "लोकप्रिय वीडियो" not in page
 
 
 def test_admin_login_requires_explicit_credentials(monkeypatch):
@@ -326,6 +337,9 @@ def test_admin_approves_pending_link_and_persists_folder_and_category(monkeypatc
     assert persisted_entry["status"] == "approved"
     assert persisted_entry["category"] == "Biology"
     assert persisted_entry["folder"] == "Cells"
-    assert client.get("/study?folder=Cells").status_code == 200
-    assert "Approved lesson" in client.get("/study?folder=Cells").get_data(as_text=True)
+    study_response = client.get("/study?folder=Cells")
+    study_html = study_response.get_data(as_text=True)
+    assert study_response.status_code == 200
+    assert "Approved lesson" in study_html
+    assert 'href="/study?folder=Cells"' in study_html
     assert client.get(f"/player/{token}").status_code == 200

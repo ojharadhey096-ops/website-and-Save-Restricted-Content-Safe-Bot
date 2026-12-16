@@ -81,32 +81,34 @@ def home():
         <title>StudyHub | आपकी डिजिटल पाठशाला</title>
         <meta name="description" content="विषय के अनुसार अध्ययन वीडियो खोजें और सुरक्षित रूप से देखें।">
         <style>
-          :root { color-scheme: dark; }
-          body { margin:0; font-family:Inter, "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif; background:linear-gradient(135deg,#020617,#111827 50%,#0f172a); color:#f8fafc; }
-          .wrap { max-width: 1280px; margin:0 auto; padding:24px; }
+          :root { color-scheme: dark; --ambient-hue:225; --ambient-hue-alt:15; }
+          body { position:relative; isolation:isolate; margin:0; font-family:Inter, "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif; background:linear-gradient(135deg,#07101f,#0b1730 55%,#102342); color:#f8fafc; }
+          body::before { content:""; position:fixed; z-index:-1; inset:-18%; pointer-events:none; background:radial-gradient(circle at 22% 28%,hsla(var(--ambient-hue),88%,58%,.5),transparent 30%),radial-gradient(circle at 78% 72%,hsla(var(--ambient-hue-alt),88%,55%,.42),transparent 32%); filter:blur(78px); opacity:.58; }
+          .wrap { position:relative; z-index:1; max-width: 1280px; margin:0 auto; padding:24px; }
           .topbar { position:sticky; top:0; z-index:20; display:flex; justify-content:space-between; align-items:center; padding:12px 16px; margin:0 auto 16px; max-width:1280px; border-radius:999px; background:rgba(2,6,23,0.75); border:1px solid rgba(148,163,184,0.25); backdrop-filter:blur(12px); }
           .topbar a { color:white; text-decoration:none; margin-right:12px; font-weight:600; }
-          .topbar .right { display:flex; align-items:center; gap:10px; }
-          .theme-toggle { border:none; border-radius:999px; padding:8px 10px; background:linear-gradient(135deg,#2563eb,#7c3aed); color:white; cursor:pointer; }
-          .hero { padding:32px; border-radius:24px; background:linear-gradient(135deg,#1d4ed8,#0f766e); box-shadow:0 20px 45px rgba(0,0,0,0.25); }
+          .topbar .right { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
+          .theme-toggle { border:none; border-radius:999px; padding:8px 10px; background:linear-gradient(135deg,#2563eb,#0ea5e9); color:white; cursor:pointer; }
+          .admin-link { color:white; text-decoration:none; padding:8px 12px; border-radius:999px; background:#1d4ed8; font-weight:700; }
+          .hero { padding:32px; border-radius:24px; background:linear-gradient(135deg,#123b82,#1d4ed8 58%,#2563eb); box-shadow:0 20px 45px rgba(0,0,0,0.25); }
           .hero h1 { margin:0 0 8px; font-size:2rem; }
           .hero p { color:#e2e8f0; margin:0 0 16px; }
           .search-box { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
           .search-box input { flex:1; min-width:220px; padding:12px 14px; border-radius:999px; border:1px solid rgba(255,255,255,0.25); background:rgba(255,255,255,0.16); color:white; }
           .search-box button { padding:12px 16px; border-radius:999px; border:none; background:#fff; color:#0f172a; font-weight:700; }
           .stats { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); margin-top:18px; }
-          .card { background:rgba(15,23,42,0.86); border:1px solid rgba(148,163,184,0.2); border-radius:18px; padding:16px; backdrop-filter:blur(8px); }
+          .card { background:rgba(13,25,46,0.92); border:1px solid rgba(96,165,250,0.2); border-radius:18px; padding:16px; backdrop-filter:blur(8px); }
           .pill { display:inline-block; background:linear-gradient(135deg,#2563eb,#0ea5e9); padding:6px 10px; border-radius:999px; font-size:0.8rem; margin-right:6px; margin-bottom:6px; font-weight:600; }
           .muted { color:#94a3b8; font-size:0.92rem; }
           .featured { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); margin-top:16px; }
-          .featured-card { padding:16px; background:linear-gradient(135deg,#111827,#0f172a); border:1px solid rgba(148,163,184,0.2); border-radius:18px; }
-          .thumb { height:136px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:1.3rem; font-weight:700; color:white; margin-bottom:12px; background:linear-gradient(135deg,#7c3aed,#2563eb); overflow:hidden; }
+          .featured-card { padding:16px; background:linear-gradient(135deg,#10213c,#0d1930); border:1px solid rgba(96,165,250,0.2); border-radius:18px; }
+          .thumb { height:136px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:1.3rem; font-weight:700; color:white; margin-bottom:12px; background:linear-gradient(135deg,#1d4ed8,#38bdf8); overflow:hidden; }
           .thumb img { width:100%; height:100%; object-fit:cover; }
           .section { margin-top:24px; }
-          .subject-banner { padding:16px 18px; border-radius:16px; background:linear-gradient(135deg,#111827,#1e293b); border:1px solid rgba(148,163,184,0.2); margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+          .subject-banner { padding:16px 18px; border-radius:16px; background:linear-gradient(135deg,#10213c,#15315b); border:1px solid rgba(96,165,250,0.2); margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
           .subject-banner a { color:#93c5fd; text-decoration:none; font-weight:600; }
           .video-grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); }
-          .video-item { display:flex; flex-direction:column; gap:10px; padding:14px; background:#111827; border:1px solid rgba(148,163,184,0.2); border-radius:14px; min-height:190px; }
+          .video-item { display:flex; flex-direction:column; gap:10px; padding:14px; background:#0d1930; border:1px solid rgba(96,165,250,0.2); border-radius:14px; min-height:190px; }
           .featured-card,.video-item,.card { transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease; }
           .featured-card:hover,.video-item:hover { transform:translateY(-3px); border-color:#38bdf8; box-shadow:0 16px 36px rgba(2,132,199,.14); }
           .search-box input:focus { outline:2px solid #67e8f9; outline-offset:2px; }
@@ -117,6 +119,7 @@ def home():
           a { color:#93c5fd; }
           .theme-note { font-size:0.84rem; color:#cbd5e1; margin-top:6px; }
           body[data-theme="light"] { background:#f8fafc; color:#0f172a; }
+          body[data-theme="light"]::before { opacity:.15; }
           body[data-theme="light"] .card,
           body[data-theme="light"] .featured-card,
           body[data-theme="light"] .video-item,
@@ -125,7 +128,13 @@ def home():
           body[data-theme="light"] .muted { color:#475569; }
           body[data-theme="light"] .topbar { background:rgba(255,255,255,0.9); border-color:#dbeafe; }
           body[data-theme="light"] .topbar a { color:#0f172a; }
+          body[data-theme="light"] .admin-link { color:white; }
         </style>
+        <script>
+          const ambientHue = Math.floor(Math.random() * 360);
+          document.documentElement.style.setProperty("--ambient-hue", ambientHue);
+          document.documentElement.style.setProperty("--ambient-hue-alt", (ambientHue + 145) % 360);
+        </script>
       </head>
       <body>
         <div class="topbar">
@@ -133,6 +142,7 @@ def home():
           <div class="right">
             <a href="/">होम</a>
             <a href="/study">अध्ययन</a>
+            <a class="admin-link" href="/admin/login">Admin Login</a>
             <button class="theme-toggle" type="button" aria-label="थीम बदलें" onclick="toggleTheme()">☀️</button>
           </div>
         </div>
@@ -280,13 +290,7 @@ def study_home():
     folder_filter = (request.args.get('folder') or '').strip()
     index = build_video_index(subject=subject_filter, date=date_filter, q=search_query, folder=folder_filter)
     videos = index.get("videos", [])
-    featured = index.get("featured", [])
-    latest = index.get("latest", [])
-    trending = index.get("trending", [])
-    subjects = index.get("subjects", [])
-    categories = index.get("categories", [])
     folders = index.get("folders", [])
-    playlists = index.get("playlists", [])
     filter_summary = index.get("filter_summary", {})
 
     return render_template_string("""
@@ -296,54 +300,66 @@ def study_home():
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>StudyHub | अध्ययन सामग्री</title>
         <style>
-          :root { color-scheme:dark; --bg:#080d18; --panel:#111a2b; --line:#263752; --text:#edf4ff; --muted:#9aabc5; --mint:#82e2c2; --blue:#92baff; }
+          :root { color-scheme:dark; --bg:#081326; --panel:#101d33; --line:#243d61; --text:#edf4ff; --muted:#9fb0c8; --blue:#2563eb; --blue-light:#60a5fa; --ambient-hue:225; --ambient-hue-alt:15; }
           * { box-sizing:border-box; }
-          body { margin:0; font-family:Inter,"Noto Sans Devanagari","Nirmala UI",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; background:radial-gradient(ellipse at 50% -18%,#203a5b 0,var(--bg) 58%); color:var(--text); min-height:100vh; }
+          body { position:relative; isolation:isolate; margin:0; font-family:Inter,"Noto Sans Devanagari","Nirmala UI",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; background:radial-gradient(ellipse at 50% -18%,#17427b 0,var(--bg) 58%); color:var(--text); min-height:100vh; }
+          body::before { content:""; position:fixed; z-index:-1; inset:-18%; pointer-events:none; background:radial-gradient(circle at 22% 28%,hsla(var(--ambient-hue),88%,58%,.5),transparent 30%),radial-gradient(circle at 78% 72%,hsla(var(--ambient-hue-alt),88%,55%,.42),transparent 32%); filter:blur(78px); opacity:.58; }
           a { color:var(--blue); }
-          .wrap { max-width:1320px; margin:0 auto; padding:26px 22px 56px; }
-          .topbar { position:sticky; top:10px; z-index:20; display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 18px; margin:10px auto 16px; max-width:1320px; border-radius:16px; background:rgba(12,20,34,.92); border:1px solid var(--line); box-shadow:0 12px 34px #0003; }
-          .topbar a { color:var(--text); text-decoration:none; margin-right:14px; font-weight:650; }
-          .topbar .right { display:flex; align-items:center; gap:10px; }
-          .theme-toggle { border:1px solid #405876; border-radius:10px; padding:8px 11px; background:#182640; color:var(--text); cursor:pointer; }
-          .hero { padding:clamp(22px,4vw,42px); border-radius:24px; background:linear-gradient(125deg,#142c40,#183d4b 52%,#1d3454); border:1px solid #31516a; box-shadow:0 22px 55px #0004; }
+          .wrap { position:relative; z-index:1; max-width:1320px; margin:0 auto; padding:26px 22px 56px; }
+          .topbar { position:sticky; top:10px; z-index:20; display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 18px; margin:10px auto 16px; max-width:1320px; border-radius:16px; background:rgba(8,19,38,.94); border:1px solid var(--line); box-shadow:0 12px 34px #0003; }
+          .topbar a { color:var(--text); text-decoration:none; font-weight:650; }
+          .topbar .right { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:12px; }
+          .theme-toggle { border:1px solid #3c5a85; border-radius:10px; padding:8px 11px; background:#15345f; color:var(--text); cursor:pointer; }
+          .admin-link { color:white!important; text-decoration:none; padding:8px 12px; border-radius:10px; background:#2563eb; font-weight:700; }
+          .hero { padding:clamp(22px,4vw,42px); border-radius:24px; background:linear-gradient(125deg,#123b82,#1d4ed8 58%,#2563eb); border:1px solid #397ce5; box-shadow:0 22px 55px #0004; }
           .hero h1 { margin:0 0 8px; font-size:clamp(30px,5vw,48px); letter-spacing:-.04em; }
-          .hero p { color:#c1d5e5; max-width:680px; }
+          .hero p { color:#dceaff; max-width:680px; }
           .hero form { align-items:center; }
-          .hero input,.hero button,.hero form a { min-height:42px; border-radius:11px!important; }
-          .hero input { border:1px solid #476078!important; background:#0c1a28!important; color:var(--text); }
-          .hero input:focus-visible,.hero button:focus-visible,.topbar a:focus-visible,.list a:focus-visible { outline:2px solid var(--mint); outline-offset:3px; }
+          .hero input,.hero select,.hero button,.hero form a { min-height:42px; border-radius:11px!important; }
+          .hero input,.hero select { border:1px solid #6590d2!important; background:#102a52!important; color:var(--text); }
+          .hero input:focus-visible,.hero select:focus-visible,.hero button:focus-visible,.topbar a:focus-visible,.list a:focus-visible,.folder-card:focus-visible { outline:2px solid var(--blue-light); outline-offset:3px; }
+          .filter-note { margin-top:10px; color:#dceaff; }
           .grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); margin-top:18px; }
-          .catalog-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr)); }
-          .card { background:linear-gradient(155deg,#121d30,#0e1726); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 10px 24px #0002; }
-          .card h3 { margin:0 0 12px; letter-spacing:-.02em; }
-          .pill { display:inline-flex; align-items:center; background:#1b3652; color:#d5ecff; padding:6px 10px; border-radius:999px; font-size:.82rem; margin:4px 4px 0 0; border:1px solid #2e5374; }
-          .pill.secondary { background:#173b39; color:#c4f4e3; border-color:#2a6555; }
-          .list a { color:var(--text); text-decoration:none; display:block; padding:12px 2px; border-bottom:1px solid #24334b; }
-          .list a:hover { color:var(--mint); }
-          .list a:last-child { border-bottom:none; }
-          .list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); align-content:start; gap:12px; }
-          .list a.lesson { display:flex; flex-direction:column; overflow:hidden; min-width:0; padding:0; border:1px solid var(--line); border-radius:14px; background:#0d1726; transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease; }
-          .list a.lesson:hover { border-color:var(--mint); color:var(--text); }
-          .list a.lesson:hover { transform:translateY(-3px); box-shadow:0 14px 28px #0004; }
-          .lesson-thumb { position:relative; overflow:hidden; display:grid; place-items:center; width:100%; aspect-ratio:16/9; background:linear-gradient(135deg,#164e63,#1e3a8a 55%,#6d28d9); color:#e0f2fe; font-size:1.3rem; font-weight:800; }
+          .section { margin-top:22px; }
+          .section-heading { display:flex; align-items:end; justify-content:space-between; gap:12px; margin-bottom:12px; }
+          .section-heading h2 { margin:0; font-size:clamp(20px,3vw,26px); }
+          .card { background:linear-gradient(155deg,#12213a,#0d1930); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 10px 24px #0002; }
+          .folder-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:12px; }
+          .folder-card { display:flex; align-items:center; gap:12px; padding:14px; border:1px solid var(--line); border-radius:14px; background:#10213b; color:var(--text); text-decoration:none; transition:transform .18s ease,border-color .18s ease; }
+          .folder-card:hover { transform:translateY(-2px); border-color:var(--blue-light); }
+          .folder-icon { display:grid; place-items:center; width:42px; height:42px; flex:none; border-radius:12px; background:#1c4684; font-size:1.2rem; }
+          .folder-name { display:block; font-weight:750; }
+          .folder-count { display:block; margin-top:3px; color:var(--muted); font-size:.86rem; }
+          .list a { color:var(--text); text-decoration:none; }
+          .list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); align-content:start; gap:14px; }
+          .list a.lesson { display:flex; flex-direction:column; overflow:hidden; min-width:0; padding:0; border:1px solid var(--line); border-radius:14px; background:#0d1930; transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease; }
+          .list a.lesson:hover { transform:translateY(-3px); border-color:var(--blue-light); color:var(--text); box-shadow:0 14px 28px #0004; }
+          .lesson-thumb { position:relative; overflow:hidden; display:grid; place-items:center; width:100%; aspect-ratio:16/9; background:linear-gradient(135deg,#163d7a,#1d4ed8 55%,#38bdf8); color:#e0f2fe; font-size:1.3rem; font-weight:800; }
           .lesson-thumb img { width:100%; height:100%; object-fit:cover; }
           .lesson-play { position:absolute; right:8px; bottom:8px; display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:#07111dcc; color:white; font-size:.8rem; }
           .lesson-copy { display:flex; flex:1; flex-direction:column; min-width:0; padding:12px; }
           .lesson-title { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.35; }
           .lesson-meta { margin-top:5px; }
-          .lesson-cta { margin-top:auto; padding-top:12px; color:var(--mint); font-size:.86rem; font-weight:700; }
-          .stat { font-size:1.2rem; font-weight:bold; }
+          .lesson-cta { margin-top:auto; padding-top:12px; color:var(--blue-light); font-size:.86rem; font-weight:700; }
           .muted { color:var(--muted); font-size:.92rem; }
           body[data-theme="light"] { color-scheme:light; background:#f2f6fb; color:#122035; }
+          body[data-theme="light"]::before { opacity:.15; }
           body[data-theme="light"] .card,body[data-theme="light"] .hero { background:#fff; color:#122035; border-color:#d5e0ed; }
-          body[data-theme="light"] .list a.lesson { background:#f8fafc; border-color:#d5e0ed; }
-          body[data-theme="light"] .list a.lesson:hover { color:#122035; border-color:#0f766e; }
+          body[data-theme="light"] .folder-card,body[data-theme="light"] .list a.lesson { background:#fff; color:#122035; border-color:#d5e0ed; }
+          body[data-theme="light"] .folder-card:hover,body[data-theme="light"] .list a.lesson:hover { color:#122035; border-color:#2563eb; }
+          body[data-theme="light"] .folder-icon { background:#e4efff; }
+          body[data-theme="light"] .lesson-cta { color:#1d4ed8; }
           body[data-theme="light"] .muted { color:#52647c; }
           body[data-theme="light"] .topbar { background:#ffffffed; border-color:#d5e0ed; }
-          body[data-theme="light"] .topbar a,body[data-theme="light"] .list a { color:#122035; }
+          body[data-theme="light"] .topbar a { color:#122035; }
           body[data-theme="light"] .hero p { color:#465b74; }
-          @media(max-width:600px) { .wrap{padding:16px 12px 36px}.topbar{top:6px;margin:6px 8px 14px;padding:10px 12px}.topbar a{margin-right:8px}.hero{border-radius:18px}.catalog-grid{grid-template-columns:1fr} }
+          @media(max-width:600px) { .wrap{padding:16px 12px 36px}.topbar{top:6px;margin:6px 8px 14px;padding:10px 12px}.topbar .right{gap:8px}.hero{border-radius:18px}.folder-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))} }
         </style>
+        <script>
+          const ambientHue = Math.floor(Math.random() * 360);
+          document.documentElement.style.setProperty("--ambient-hue", ambientHue);
+          document.documentElement.style.setProperty("--ambient-hue-alt", (ambientHue + 145) % 360);
+        </script>
       </head>
       <body>
         <div class="topbar">
@@ -351,126 +367,73 @@ def study_home():
           <div class="right">
             <a href="/">होम</a>
             <a href="/study">अध्ययन</a>
+            <a class="admin-link" href="/admin/login">Admin Login</a>
             <button class="theme-toggle" type="button" aria-label="थीम बदलें" onclick="toggleTheme()">☀️</button>
           </div>
         </div>
         <div class="wrap">
           <div class="hero">
             <h1>आपकी अध्ययन सामग्री</h1>
-            <p>विषय, फ़ोल्डर और श्रेणी के अनुसार स्वीकृत वीडियो खोजें और पढ़ाई जारी रखें।</p>
+            <p>अपने lessons खोजें, folders के अनुसार browse करें और पढ़ाई जारी रखें।</p>
             <div class="muted" style="margin-top:8px;">होम / अध्ययन{% if filter_summary.subject %} / {{ filter_summary.subject }}{% endif %}</div>
             <form method="get" action="/study" style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
-              <input type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="शीर्षक या विषय खोजें" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:220px;" />
-              <input type="text" name="subject" value="{{ request.args.get('subject','') }}" placeholder="विषय" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:140px;" />
-              <input type="text" name="folder" value="{{ request.args.get('folder','') }}" placeholder="फ़ोल्डर" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:140px;" />
-              <input type="text" name="date" value="{{ request.args.get('date','') }}" placeholder="तारीख (YYYY-MM-DD)" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:160px;" />
-              <button type="submit" style="padding:10px 14px; border-radius:8px; border:none; background:#0f172a; color:white;">🔎 खोजें</button>
-              <a href="/study" style="padding:10px 14px; border-radius:8px; background:#1d4ed8; color:white; text-decoration:none;">साफ़ करें</a>
+              <input type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="Search videos or subjects" aria-label="Search videos or subjects" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:220px;" />
+              <input type="text" name="subject" value="{{ request.args.get('subject','') }}" placeholder="Subject" aria-label="Filter by subject" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:140px;" />
+              <select name="folder" aria-label="Filter by folder" style="padding:10px; border-radius:8px; min-width:170px;">
+                <option value="">All folders</option>
+                {% for folder in folders %}<option value="{{ folder.name }}" {% if request.args.get('folder') == folder.name %}selected{% endif %}>{{ folder.name }} ({{ folder.count }})</option>{% endfor %}
+              </select>
+              <input type="text" name="date" value="{{ request.args.get('date','') }}" placeholder="Date (YYYY-MM-DD)" aria-label="Filter by date" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:160px;" />
+              <button type="submit" style="padding:10px 14px; border-radius:8px; border:none; background:#2563eb; color:white; font-weight:700;">🔎 Search</button>
+              <a href="/study" style="padding:10px 14px; border-radius:8px; background:#173b70; color:white; text-decoration:none;">Clear</a>
             </form>
             {% if filter_summary.subject or filter_summary.date or filter_summary.q or filter_summary.folder %}
-            <p style="margin-top:10px; color:#e2e8f0;">फ़िल्टर किए गए परिणाम: {% if filter_summary.subject %}विषय={{ filter_summary.subject }}{% endif %}{% if filter_summary.folder %} · फ़ोल्डर={{ filter_summary.folder }}{% endif %}{% if filter_summary.date %} · तारीख={{ filter_summary.date }}{% endif %}{% if filter_summary.q %} · खोज={{ filter_summary.q }}{% endif %}</p>
+            <p class="filter-note">Showing filtered results{% if filter_summary.subject %} · Subject: {{ filter_summary.subject }}{% endif %}{% if filter_summary.folder %} · Folder: {{ filter_summary.folder }}{% endif %}{% if filter_summary.date %} · Date: {{ filter_summary.date }}{% endif %}{% if filter_summary.q %} · Search: {{ filter_summary.q }}{% endif %}</p>
             {% endif %}
           </div>
-          <div class="card" style="margin-top:16px;">
-            <h3>📚 विषय की प्लेलिस्ट</h3>
-            {% for playlist in playlists %}
-              <a href="/study?subject={{ playlist.subject|urlencode }}&folder={{ playlist.folder|urlencode }}" class="pill" style="text-decoration:none; color:white;">{{ playlist.subject }} / {{ playlist.folder }} ({{ playlist.videos|length }})</a>
-            {% endfor %}
-          </div>
-          <div class="grid">
-            <div class="card">
-              <h3>विषय</h3>
-              {% for subject in subjects %}
-                <a href="/study?subject={{ subject.name|urlencode }}" class="pill" style="text-decoration:none; color:white;">{{ subject.name }} ({{ subject.count }})</a>
-              {% endfor %}
+          <section class="section" aria-labelledby="folders-title">
+            <div class="section-heading">
+              <h2 id="folders-title">📁 Folders</h2>
+              <span class="muted">{{ folders|length }} folders</span>
             </div>
-            <div class="card">
-              <h3>श्रेणियाँ</h3>
-              {% for category in categories %}
-                <span class="pill secondary">{{ category.name }} ({{ category.count }})</span>
-              {% endfor %}
+            {% if folders %}
+              <div class="folder-grid">
+                {% for folder in folders %}
+                  <a class="folder-card" href="/study?folder={{ folder.name|urlencode }}">
+                    <span class="folder-icon" aria-hidden="true">📁</span>
+                    <span><span class="folder-name">{{ folder.name }}</span><span class="folder-count">{{ folder.count }} lessons</span></span>
+                  </a>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="card muted">No folders yet. An admin can assign a folder to a lesson in the review dashboard.</div>
+            {% endif %}
+          </section>
+          <section class="section" aria-labelledby="videos-title">
+            <div class="section-heading">
+              <h2 id="videos-title">🎬 Videos</h2>
+              <span class="muted">{{ videos|length }} videos</span>
             </div>
-            <div class="card">
-              <h3>फ़ोल्डर</h3>
-              {% for folder in folders %}
-                <a class="pill" href="/study?folder={{ folder.name|urlencode }}" style="text-decoration:none; color:white;">{{ folder.name }} ({{ folder.count }})</a>
-              {% endfor %}
-            </div>
-          </div>
-          <div class="grid catalog-grid" style="margin-top:16px;">
-            <div class="card">
-              <h3>🎬 वीडियो · {{ videos|length }}</h3>
+            {% if videos %}
               <div class="list">
                 {% for item in videos %}
                   <a class="lesson" href="{{ item.watch_url }}">
                     <div class="lesson-thumb">
-                      {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" decoding="async" />{% else %}<span>{{ (item.subject or 'पढ़ाई')[:2] }}</span>{% endif %}
+                      {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" decoding="async" />{% else %}<span>{{ (item.subject or 'Study')[:2] }}</span>{% endif %}
                       <span class="lesson-play" aria-hidden="true">▶</span>
                     </div>
                     <div class="lesson-copy">
                       <strong class="lesson-title">{{ item.title }}</strong>
-                      <div class="muted lesson-meta">{{ item.subject }} · {{ item.folder or 'General' }} · {{ item.category }}</div>
-                      <div class="lesson-cta">▶ अभी देखें</div>
+                      <div class="muted lesson-meta">{{ item.subject }} · {{ item.folder or 'General' }}</div>
+                      <div class="lesson-cta">▶ Watch lesson</div>
                     </div>
                   </a>
                 {% endfor %}
               </div>
-            </div>
-            <div class="card">
-              <h3>⭐ खास वीडियो</h3>
-              <div class="list">
-                {% for item in featured %}
-                  <a class="lesson" href="{{ item.watch_url }}">
-                    <div class="lesson-thumb">
-                      {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" decoding="async" />{% else %}<span>{{ (item.subject or 'पढ़ाई')[:2] }}</span>{% endif %}
-                      <span class="lesson-play" aria-hidden="true">▶</span>
-                    </div>
-                    <div class="lesson-copy">
-                      <strong class="lesson-title">{{ item.title }}</strong>
-                      <div class="muted lesson-meta">⭐ चुना हुआ · {{ item.subject }} · {{ item.category }}</div>
-                      <div class="lesson-cta">▶ अभी देखें</div>
-                    </div>
-                  </a>
-                {% endfor %}
-              </div>
-            </div>
-            <div class="card">
-              <h3>🕒 नए वीडियो</h3>
-              <div class="list">
-                {% for item in latest %}
-                  <a class="lesson" href="{{ item.watch_url }}">
-                    <div class="lesson-thumb">
-                      {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" decoding="async" />{% else %}<span>{{ (item.subject or 'पढ़ाई')[:2] }}</span>{% endif %}
-                      <span class="lesson-play" aria-hidden="true">▶</span>
-                    </div>
-                    <div class="lesson-copy">
-                      <strong class="lesson-title">{{ item.title }}</strong>
-                      <div class="muted lesson-meta">🕒 {{ item.date or item.timestamp }} · {{ item.subject }}</div>
-                      <div class="lesson-cta">▶ अभी देखें</div>
-                    </div>
-                  </a>
-                {% endfor %}
-              </div>
-            </div>
-            <div class="card">
-              <h3>🔥 लोकप्रिय वीडियो</h3>
-              <div class="list">
-                {% for item in trending %}
-                  <a class="lesson" href="{{ item.watch_url }}">
-                    <div class="lesson-thumb">
-                      {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" decoding="async" />{% else %}<span>{{ (item.subject or 'पढ़ाई')[:2] }}</span>{% endif %}
-                      <span class="lesson-play" aria-hidden="true">▶</span>
-                    </div>
-                    <div class="lesson-copy">
-                      <strong class="lesson-title">{{ item.title }}</strong>
-                      <div class="muted lesson-meta">🔥 {{ item.views }} बार देखा गया · {{ item.subject }}</div>
-                      <div class="lesson-cta">▶ अभी देखें</div>
-                    </div>
-                  </a>
-                {% endfor %}
-              </div>
-            </div>
-          </div>
+            {% else %}
+              <div class="card muted">No approved videos match this search yet.</div>
+            {% endif %}
+          </section>
         </div>
         <script>
         const savedTheme = window.localStorage.getItem("studyhub-theme");
@@ -488,7 +451,7 @@ def study_home():
         </script>
       </body>
     </html>
-    """, videos=videos, featured=featured, latest=latest, trending=trending, subjects=subjects, categories=categories, folders=folders, playlists=playlists, filter_summary=filter_summary, request=request)
+    """, videos=videos, folders=folders, filter_summary=filter_summary, request=request)
 
 
 @app.route('/go')
