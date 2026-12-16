@@ -215,6 +215,10 @@ def test_public_base_url_detection(monkeypatch):
     )
     assert is_public_base_url_configured() is True
 
+    monkeypatch.setenv("PUBLIC_BASE_URL", "   ")
+    monkeypatch.setenv("WEBSITE_URL", "https://study.example/")
+    assert get_public_base_url() == "https://study.example"
+
     monkeypatch.setenv("PUBLIC_BASE_URL", "https://media.example")
     assert is_public_base_url_configured() is True
 

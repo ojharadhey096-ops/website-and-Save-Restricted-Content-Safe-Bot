@@ -33,8 +33,10 @@ mobile media-session seek controls where the browser supports them. To search by
 YouTube Data API v3 key in the `YOUTUBE_API_KEY` deployment environment variable.
 Direct media links use the website cache up to `MAX_STREAM_FILE_SIZE_MB` (default 5000 MB);
 the default Railway website URL is `https://website-and-save-production-a359f624.up.railway.app`.
-Set `WEBSITE_URL` or `PUBLIC_BASE_URL` to your public domain when it changes; do not add `:8080`
-to the public HTTPS address. The Flask server uses Railway's `PORT` value and defaults to port
+Set `WEBSITE_URL` or `PUBLIC_BASE_URL` to your full public HTTPS URL when it changes; do not add
+`:8080` to the public address. On Railway, set `PUBLIC_BASE_URL` on the service that runs the bot
+as well as the website if they are separate services, then redeploy. The Flask server uses
+Railway's `PORT` value and defaults to port
 `8080` when it is not supplied. Cached media files are stored separately
 from their JSON catalog records. If downloading or caching fails, the bot tries posting to the
 public stream channel; the bot needs permission to post there. Duplicate uploads return their
@@ -55,7 +57,8 @@ unneeded media or raise the limit only when the Railway volume has enough capaci
 `FLASK_SECRET_KEY` in the deployment environment before enabling the admin dashboard, then use
 the Admin Login popup or visit `/admin/login`. Admin login is disabled when its username,
 password, or Flask secret key is missing; the app
-does not ship with default credentials. Status-less entries from an existing catalog remain
+does not ship with default credentials. Set these three variables on the Railway service running
+the website, then redeploy. Status-less entries from an existing catalog remain
 public for backwards compatibility; newly generated entries are pending until an admin approves
 them.
 

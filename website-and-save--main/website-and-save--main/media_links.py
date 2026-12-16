@@ -203,17 +203,19 @@ def get_public_base_url(base_url=None):
     if base_url:
         value = base_url.strip()
     else:
-        value = (
-            os.environ.get("PUBLIC_BASE_URL")
-            or os.environ.get("RAILWAY_PUBLIC_DOMAIN")
-            or os.environ.get("RAILWAY_STATIC_URL")
-            or os.environ.get("RENDER_EXTERNAL_URL")
-            or os.environ.get("WEBSITE_URL")
-            or os.environ.get("APP_URL")
-            or os.environ.get("BASE_URL")
-            or "https://website-and-save-production-a359f624.up.railway.app"
-            or ""
-        ).strip()
+        env_names = (
+            "PUBLIC_BASE_URL",
+            "RAILWAY_PUBLIC_DOMAIN",
+            "RAILWAY_STATIC_URL",
+            "RENDER_EXTERNAL_URL",
+            "WEBSITE_URL",
+            "APP_URL",
+            "BASE_URL",
+        )
+        value = next(
+            (candidate for name in env_names if (candidate := os.environ.get(name, "").strip())),
+            "https://website-and-save-production-a359f624.up.railway.app",
+        )
 
     if value:
         if not value.startswith(("http://", "https://")):

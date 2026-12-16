@@ -51,7 +51,11 @@ def admin_login_view():
     if not expected_username or not expected_password or not secret_key:
         return render_template_string(
             _LOGIN_TEMPLATE,
-            error="Admin login is not configured. Set STUDY_ADMIN_USERNAME, STUDY_ADMIN_PASSWORD, and FLASK_SECRET_KEY.",
+            error=(
+                "Admin login is not configured. Set STUDY_ADMIN_USERNAME, "
+                "STUDY_ADMIN_PASSWORD, and FLASK_SECRET_KEY in the Railway "
+                "service running this website, then redeploy."
+            ),
         )
 
     if request.method == "POST":
