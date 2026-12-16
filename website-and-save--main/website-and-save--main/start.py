@@ -22,11 +22,11 @@ from script import (
 )
 
 WELCOME_STYLES = [
-    ("🌈", "Aaj ka din ek fresh start ke naam!"),
-    ("✨", "Ready ho? Chalo kuch naya save karte hain!"),
-    ("💎", "Welcome back, aaj ka session full power hoga!"),
-    ("🎨", "Naya din, naya rang, nayi downloads!"),
-    ("🚀", "Let's make this session smooth and fast!"),
+    ("🌈", "आज का दिन एक नई शुरुआत के नाम।"),
+    ("✨", "तैयार हैं? आइए, कुछ नया सहेजें।"),
+    ("💎", "वापस आने के लिए धन्यवाद—आज का काम आसान रहे।"),
+    ("🎨", "नया दिन, नई उमंग और नई शुरुआत।"),
+    ("🚀", "आइए, आज का काम तेज़ी से पूरा करें।"),
 ]
 
 # ------------------- Start-Buttons ------------------- #
@@ -34,11 +34,11 @@ WELCOME_STYLES = [
 buttons = InlineKeyboardMarkup(
     [
         [
-            InlineKeyboardButton("Help", callback_data='show_help'),
-            InlineKeyboardButton("Settings", callback_data='show_settings'),
+            InlineKeyboardButton("📚 सहायता", callback_data='show_help'),
+            InlineKeyboardButton("⚙️ सेटिंग्स", callback_data='show_settings'),
         ],
         [
-            InlineKeyboardButton("Join Channel", url="https://t.me/radheyojha9"),
+            InlineKeyboardButton("📢 अपडेट चैनल", url="https://t.me/radheyojha9"),
             InlineKeyboardButton(WEBSITE_LABEL, url=WEBSITE_URL),
         ],
     ]
@@ -63,7 +63,7 @@ async def start(_, message):
     session = None
     if data:
         session = data.get("session")
-    status_text = "🔓 Logged In" if session else "🔒 Logged Out"
+    status_text = "✅ लॉगिन सक्रिय" if session else "🔒 लॉगिन नहीं है"
 
     # Get random motivational quote
     quote = random.choice(script.MOTIVATIONAL_QUOTES)
@@ -99,8 +99,8 @@ async def start(_, message):
 async def show_help_callback(_, callback_query):
     help_buttons = InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("Usage Instructions", callback_data='show_help2')],
-            [InlineKeyboardButton("Back", callback_data='back_to_start')]
+            [InlineKeyboardButton("📖 इस्तेमाल का तरीका", callback_data='show_help2')],
+            [InlineKeyboardButton("🔙 मुख्य संदेश", callback_data='back_to_start')]
         ]
     )
     await callback_query.answer()
@@ -114,8 +114,8 @@ async def show_help_callback(_, callback_query):
 async def show_help2_callback(_, callback_query):
     help2_buttons = InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("Back to Help", callback_data='show_help')],
-            [InlineKeyboardButton("Back to Start", callback_data='back_to_start')]
+            [InlineKeyboardButton("📚 सहायता पर लौटें", callback_data='show_help')],
+            [InlineKeyboardButton("🏠 मुख्य संदेश", callback_data='back_to_start')]
         ]
     )
     await callback_query.answer()
@@ -129,7 +129,7 @@ async def show_help2_callback(_, callback_query):
 async def show_settings_callback(_, callback_query):
     settings_buttons = InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("Back", callback_data='back_to_start')]
+            [InlineKeyboardButton("🔙 मुख्य संदेश", callback_data='back_to_start')]
         ]
     )
     await callback_query.answer()
@@ -147,8 +147,8 @@ async def help_command(_, message):
 
     help_buttons = InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("Usage Instructions", callback_data='show_help2')],
-            [InlineKeyboardButton("Back to Start", callback_data='back_to_start')]
+            [InlineKeyboardButton("📖 इस्तेमाल का तरीका", callback_data='show_help2')],
+            [InlineKeyboardButton("🏠 मुख्य संदेश", callback_data='back_to_start')]
         ]
     )
     await message.reply_text(
@@ -165,11 +165,11 @@ async def contact_command(_, message):
 
     contact_buttons = InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("Join Group", url=CONTACT_LINK)],
+            [InlineKeyboardButton("💬 सहायता समूह खोलें", url=CONTACT_LINK)],
         ]
     )
     await message.reply_text(
-        text=f"📞 **Contact Us**\n\n{CREATOR}\n🔗 {CONTACT_LINK}",
+        text=f"📞 **संपर्क और सहायता**\n\n{CREATOR}\n🔗 {CONTACT_LINK}",
         reply_markup=contact_buttons
     )
 
@@ -181,7 +181,7 @@ async def back_to_start_callback(_, callback_query):
     session = None
     if data:
         session = data.get("session")
-    status_text = "🔓 Logged In" if session else "🔒 Logged Out"
+    status_text = "✅ लॉगिन सक्रिय" if session else "🔒 लॉगिन नहीं है"
 
     # Get random motivational quote
     quote = random.choice(script.MOTIVATIONAL_QUOTES)

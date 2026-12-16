@@ -12,6 +12,7 @@ from safe_repo.core.media_links import (
     save_stream_file,
     append_stream_link,
     find_stream_entry_by_content_hash,
+    get_public_base_url,
     get_stream_storage_status,
     is_public_base_url_configured,
     read_stream_entries,
@@ -207,11 +208,36 @@ def test_public_base_url_detection(monkeypatch):
     monkeypatch.delenv("RENDER_EXTERNAL_URL", raising=False)
     monkeypatch.delenv("APP_URL", raising=False)
     monkeypatch.delenv("BASE_URL", raising=False)
+    monkeypatch.delenv("WEBSITE_URL", raising=False)
 
-    assert is_public_base_url_configured() is False
+    assert get_public_base_url() == (
+        "https://website-and-save-production-a359f624.up.railway.app"
+    )
+    assert is_public_base_url_configured() is True
 
     monkeypatch.setenv("PUBLIC_BASE_URL", "https://media.example")
     assert is_public_base_url_configured() is True
+
+
+def test_public_base_url_uses_railway_website_url_without_a_port(monkeypatch):
+    for name in (
+        "PUBLIC_BASE_URL",
+        "RAILWAY_PUBLIC_DOMAIN",
+        "RAILWAY_STATIC_URL",
+        "RENDER_EXTERNAL_URL",
+        "APP_URL",
+        "BASE_URL",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(
+        "WEBSITE_URL",
+        "https://website-and-save-production-a359f624.up.railway.app",
+    )
+
+    assert (
+        get_public_base_url()
+        == "https://website-and-save-production-a359f624.up.railway.app"
+    )
 
 
 def test_telegram_stream_entry_creates_website_player_and_deduplicates(tmp_path):

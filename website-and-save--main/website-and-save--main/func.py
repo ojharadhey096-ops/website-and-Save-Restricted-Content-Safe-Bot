@@ -9,6 +9,7 @@ import time
 import re
 import logging
 import tempfile
+import threading
 from pathlib import Path
 from pyrogram import enums
 from config import CHANNEL_ID, OWNER_ID 
@@ -77,15 +78,15 @@ async def get_seconds(time_string):
 PROGRESS_BAR = (
     "╭─ {status} ─╮\n"
     "{spinner} {sticker} **{theme}** `{percent}%`\n"
-    "📁 `{filename}` · `{extension}`\n"
+    "📁 फ़ाइल: `{filename}` · प्रकार: `{extension}`\n"
     "🔗 {link_label} {link}\n"
-    "📊 {bar}\n"
-    "📦 `{current}` / `{total}` · ⚡ `{speed}/s`\n"
-    "⏳ `{eta}` · 🎯 `{percent}% complete`\n"
+    "📊 प्रगति: {bar}\n"
+    "📦 `{current}` / `{total}` · ⚡ गति: `{speed}/s`\n"
+    "⏳ शेष समय: `{eta}` · 🎯 `{percent}% पूरा`\n"
     "╰━━━━━━━━━━━━━━━━━━╯\n\n"
     "💬 **{extra_title}** _“{extra_line1}”_ _“{extra_line2}”_\n"
-    "👤 **By Radhey Kishan Ojha** · __Powered by safe_repo__\n"
-    "📞 [t.me/Radheyojha096](https://t.me/Radheyojha096)"
+    "👤 **निर्माता: Radhey Kishan Ojha** · __Safe Repo द्वारा संचालित__\n"
+    "📞 [सहायता समूह](https://t.me/Radheyojha096)"
 )
 
 PROGRESS_STICKERS = [
@@ -97,73 +98,77 @@ PROGRESS_STICKERS = [
 
 # Colourful gradient themes: (name, [gradient_filled..., empty])
 THEME_STYLES = [
-    ("🔵 Neon Blue",    ["🟦", "🟦", "🟦", "⬜"]),
-    ("🔴 Fire Red",     ["🟥", "🟧", "🟨", "⬜"]),
-    ("🟢 Matrix Green", ["🟩", "🟩", "⬜"]),
-    ("🟡 Gold Premium", ["🟨", "🟧", "⬜"]),
-    ("🟣 Purple Cyber", ["🟪", "🟪", "⬜"]),
-    ("🌈 Rainbow",      ["🟥", "🟧", "🟨", "🟩", "🟦", "🟪", "⬜"]),
-    ("💎 Crystal",     ["🩵", "🩵", "⬜"]),
-    ("🩷 Pink Pop",    ["🩷", "🩷", "⬜"]),
-    ("🟠 Sunset",      ["🟠", "🟡", "⬜"]),
-    ("💚 Emerald",     ["💚", "🟢", "⬜"]),
-    ("🤍 Cloud",       ["🤍", "🩶", "⬛"]),
-    ("💜 Lavender",    ["💜", "🟣", "⬜"]),
+    ("🔵 नीला नियॉन",    ["🟦", "🟦", "🟦", "⬜"]),
+    ("🔴 अंगारों का रंग", ["🟥", "🟧", "🟨", "⬜"]),
+    ("🟢 हरा मैट्रिक्स",  ["🟩", "🟩", "⬜"]),
+    ("🟡 सुनहरा",        ["🟨", "🟧", "⬜"]),
+    ("🟣 बैंगनी साइबर",   ["🟪", "🟪", "⬜"]),
+    ("🌈 इंद्रधनुष",      ["🟥", "🟧", "🟨", "🟩", "🟦", "🟪", "⬜"]),
+    ("💎 क्रिस्टल",      ["🩵", "🩵", "⬜"]),
+    ("🩷 गुलाबी चमक",    ["🩷", "🩷", "⬜"]),
+    ("🟠 सूर्यास्त",      ["🟠", "🟡", "⬜"]),
+    ("💚 पन्ना हरा",     ["💚", "🟢", "⬜"]),
+    ("🤍 बादल",         ["🤍", "🩶", "⬛"]),
+    ("💜 लैवेंडर",       ["💜", "🟣", "⬜"]),
 ]
 
 # Animated spinner frames (rotates every update for a live feel)
 SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
 
 STATUS_STATES = [
-    "📥 Downloading...",
-    "📤 Uploading...",
-    "🔄 Processing...",
-    "🧩 Merging...",
-    "🗜 Compressing...",
-    "✅ Completed",
+    "📥 डाउनलोड जारी है",
+    "📤 अपलोड जारी है",
+    "🔄 प्रक्रिया जारी है",
+    "🧩 फ़ाइलें जोड़ी जा रही हैं",
+    "🗜 फ़ाइल संपीड़ित हो रही है",
+    "✅ काम पूरा हुआ",
 ]
 
 EXTRA_LINES = [
-    # Shayari
-    ("💖 Shayari", "Teri yaadon ka safar bhi kamaal hai,", "File download ho ya dil, dono slow hai."),
-    ("💖 Shayari", "Aankhon mein sapne aur file mein speed,", "Dono ko ek saath chalaane ka hai need."),
-    ("💖 Shayari", "Tera har message ek naya rang deta,", "Aur ye download ek naya dil jeet leta."),
-    ("💖 Shayari", "Download ki raahon mein tere khayal,", "Har percent ek naya ehsaas deta hai."),
-    ("💖 Shayari", "File ki tarah teri mohabbat bhi,", "Kabhi tez kabhi halki si beh rahi hai."),
-
-    # Jokes
-    ("😂 Joke", "Internet itna slow hai,", "Snail bhi aage nikal gaya."),
-    ("😂 Joke", "Server ne bola \"kuch der aur\",", "Internet ne bola \"abhi aa raha hoon\"."),
-    ("😂 Joke", "Ye download itna slow hai,", "Ki purana phone bhi jealous ho gaya."),
-    ("😂 Joke", "Network ne mujhe block kar diya,", "Kaha \"zyada download kar raha hai tu\"."),
-    ("😂 Joke", "Progress bar ne mujhse kaha,", "\"Boss, main to complete ho gaya, tu ruk kyun raha hai?\""),
-
-    # Motivation
-    ("🔥 Motivation", "Har percent progress success hai,", "Rukna mat, finish tak jao."),
-    ("🔥 Motivation", "Har byte ek kadam hai,", "Finish line tumhara intezaar kar rahi hai."),
-    ("🔥 Motivation", "Bas thoda aur sabr rakho,", "Jeet finish line ke baad milti hai."),
-    ("🔥 Motivation", "Har challenge ek opportunity hai,", "Har download ek new beginning."),
-    ("🔥 Motivation", "Speed kam hai par determination high,", "Ye journey success ki taraf le jaayegi."),
-
-    # Funny
-    ("😎 Funny", "File aa rahi hai boss,", "Bas network chai pe gaya hai."),
-    ("😎 Funny", "Progress bar itna stylish hai,", "Aur upload itna slow hai."),
-    ("😎 Funny", "Ye download ki speed dekh kar,", "Turtle ne bhi protest kar diya."),
-    ("😎 Funny", "Server ne mujhe friend request bheji,", "Kaha \"download karne ka hai plan\"."),
-    ("😎 Funny", "Progress bar ne selfie li,", "Kaha \"main to complete ho gaya, tu kab?\""),
-    ("😎 Funny", "Ye upload ki speed dekh kar,", "Cheetah ne bhi training lene ka soch liya."),
-    ("😎 Funny", "Network ne kaha \"ab bas kar\",", "Main ne kaha \"ek aur file bas\"."),
-    ("😎 Funny", "Download complete hone ka wait,", "Jaise exam ka result ka intezar."),
-    ("😎 Funny", "Ye progress bar itna cool hai,", "Ki AC ki zaroorat nahi padti."),
-    ("😎 Funny", "File aa rahi hai slowly slowly,", "Jaise ki coffee shop mein line lagi ho."),
+    ("💖 शायरी", "तेरी यादों का सफ़र भी कमाल है,", "फ़ाइल हो या दिल, दोनों धीरे चलते हैं।"),
+    ("💖 शायरी", "आँखों में सपने और फ़ाइल में रफ़्तार,", "मंज़िल मिलेगी, बस रखो थोड़ा इंतज़ार।"),
+    ("💖 शायरी", "तेरा हर संदेश नया रंग लाता है,", "हर अगला प्रतिशत मुस्कान बढ़ाता है।"),
+    ("💖 शायरी", "हर कदम मंज़िल के पास ले जाता है,", "हर पल सफलता का एहसास दिलाता है।"),
+    ("💖 शायरी", "फ़ाइल की तरह सफ़र भी चलता रहता है,", "कभी तेज़, कभी धीरे—पर आगे बढ़ता है।"),
+    ("😂 चुटकुला", "इंटरनेट इतना धीमा था,", "घोंघे ने भी आगे निकलकर हाथ हिलाया।"),
+    ("😂 चुटकुला", "सर्वर बोला, “थोड़ा और इंतज़ार”,", "नेटवर्क बोला, “बस पहुँचने ही वाला हूँ!”"),
+    ("😂 चुटकुला", "फ़ाइल इतनी धीरे आ रही थी,", "पुराना फ़ोन भी बेचैन हो गया।"),
+    ("😂 चुटकुला", "नेटवर्क ने कहा, “अब बस भी करो”,", "मैंने कहा, “एक आख़िरी फ़ाइल और!”"),
+    ("😂 चुटकुला", "प्रगति पट्टी बोली, “काम पूरा हुआ”,", "मैंने कहा, “ज़रा मुझे भी बता देना!”"),
+    ("🔥 प्रेरणा", "हर प्रतिशत तुम्हें मंज़िल के पास लाता है,", "रुको मत—तुम कर सकते हो।"),
+    ("🔥 प्रेरणा", "हर बाइट एक छोटा कदम है,", "मंज़िल तुम्हारा इंतज़ार कर रही है।"),
+    ("🔥 प्रेरणा", "थोड़ा-सा धैर्य और रखो,", "सफलता बस कुछ कदम दूर है।"),
+    ("🔥 प्रेरणा", "हर चुनौती नया अवसर लाती है,", "हर शुरुआत नई राह दिखाती है।"),
+    ("🔥 प्रेरणा", "रफ़्तार कम हो सकती है,", "लेकिन तुम्हारा हौसला नहीं।"),
+    ("😎 मज़ेदार", "फ़ाइल आ रही है दोस्त,", "नेटवर्क बस चाय पीने गया है।"),
+    ("😎 मज़ेदार", "प्रगति पट्टी इतनी चमकीली है,", "अपलोड भी अब मुस्कुराने लगा।"),
+    ("😎 मज़ेदार", "डाउनलोड की चाल देखकर,", "कछुए ने भी तेज़ चलना शुरू किया।"),
+    ("😎 मज़ेदार", "सर्वर ने पूछा, “और कितनी फ़ाइलें?”,", "मैंने कहा, “बस यह वाली… शायद!”"),
+    ("😎 मज़ेदार", "प्रगति पट्टी ने तस्वीर खींची,", "बोली, “मैं पूरी—अब तुम्हारी बारी!”"),
+    ("😎 मज़ेदार", "अपलोड की रफ़्तार देखकर,", "चीते ने भी अभ्यास शुरू कर दिया।"),
+    ("😎 मज़ेदार", "नेटवर्क बोला, “आज बस करो”,", "मैंने कहा, “एक और काम बाकी है।”"),
+    ("😎 मज़ेदार", "फ़ाइल पूरी होने का इंतज़ार,", "परीक्षा के नतीजे जैसा लगता है।"),
+    ("😎 मज़ेदार", "यह प्रगति पट्टी इतनी शानदार है,", "अलग से रोशनी की ज़रूरत नहीं।"),
+    ("😎 मज़ेदार", "फ़ाइल धीरे-धीरे आ रही है,", "जैसे दुकान पर लंबी कतार हो।"),
 ]
+
+_PROGRESS_STYLE_LOCK = threading.Lock()
+_NEXT_PROGRESS_STYLE_INDEX = random.randrange(len(THEME_STYLES))
+
+
+def _next_progress_style_index() -> int:
+    global _NEXT_PROGRESS_STYLE_INDEX
+    with _PROGRESS_STYLE_LOCK:
+        style_index = _NEXT_PROGRESS_STYLE_INDEX
+        _NEXT_PROGRESS_STYLE_INDEX = (style_index + 1) % len(THEME_STYLES)
+        return style_index
 
 
 class ProgressSession:
     """Keep the visual style and sticker sequence unique to one transfer."""
 
     def __init__(self):
-        self.style_index = random.randrange(len(THEME_STYLES))
+        self.style_index = _next_progress_style_index()
         self.stickers = random.sample(PROGRESS_STICKERS, len(PROGRESS_STICKERS))
         self.sticker_index = 0
         self.last_update = None
@@ -270,12 +275,20 @@ def choose_spinner() -> str:
 
 
 def choose_status(ud_type: str, percentage: float) -> str:
-    normalized = ud_type.strip()
+    normalized = ud_type.strip().lower()
     if percentage >= 100:
-        return "✅ Completed"
-    if normalized:
-        return normalized
-    return random.choice(STATUS_STATES)
+        return "✅ काम पूरा हुआ"
+    if "download" in normalized or "डाउनलोड" in normalized:
+        return "📥 डाउनलोड जारी है"
+    if "upload" in normalized or "अपलोड" in normalized:
+        return "📤 अपलोड जारी है"
+    if "merge" in normalized or "मर्ज" in normalized:
+        return "🧩 फ़ाइलें जोड़ी जा रही हैं"
+    if "compress" in normalized or "संपीड़" in normalized:
+        return "🗜 फ़ाइल संपीड़ित हो रही है"
+    if "process" in normalized or "प्रक्रिया" in normalized:
+        return "🔄 प्रक्रिया जारी है"
+    return normalized or "🔄 काम जारी है"
 
 
 # Track used extra lines to avoid repeats
@@ -302,7 +315,7 @@ def choose_extra_text() -> tuple[str, str, str]:
 
 def clean_link(link: str) -> str:
     if not link:
-        return "N/A"
+        return "उपलब्ध नहीं"
     return link.strip()
 
 
@@ -340,19 +353,19 @@ async def progress_bar(current, total, *args):
         link = clean_link(source_link)
 
         # Determine if this is download or upload based on ud_type
-        if "Downloading" in ud_type:
-            link_label = "🔗 Source Link:"
-        elif "Uploading" in ud_type:
-            link_label = "🔗 Destination Link:"
+        if "download" in ud_type.lower() or "डाउनलोड" in ud_type:
+            link_label = "स्रोत:"
+        elif "upload" in ud_type.lower() or "अपलोड" in ud_type:
+            link_label = "गंतव्य:"
         else:
-            link_label = "🔗 Link:"
+            link_label = "लिंक:"
 
         # Pick a status emoji for the animated spinner
         if percentage >= 100:
             spinner = "✅"
-        elif "Upload" in ud_type:
+        elif "upload" in ud_type.lower() or "अपलोड" in ud_type:
             spinner = "📤"
-        elif "Download" in ud_type:
+        elif "download" in ud_type.lower() or "डाउनलोड" in ud_type:
             spinner = "📥"
 
         text = PROGRESS_BAR.format(
@@ -401,16 +414,16 @@ async def show_completion_ui(message, file_path, total_time, file_size):
     try:
         filename = os.path.basename(file_path) if file_path else "Unknown"
         completion_text = f"""
-✅ **Download Complete**
-📁 **Saved Successfully**
+✅ **डाउनलोड पूरा हुआ**
+📁 **फ़ाइल सफलतापूर्वक सहेजी गई**
 
-📄 **File:** `{filename}`
-📦 **Size:** {humanbytes(file_size)}
-⚡ **Total Time:** {convert(int(total_time))}
-🎉 **Ready to Open**
+📄 **फ़ाइल:** `{filename}`
+📦 **आकार:** {humanbytes(file_size)}
+⚡ **कुल समय:** {convert(int(total_time))}
+🎉 **अब खोल सकते हैं**
 
-By Radhey Kishan Ojha
-📞 https://t.me/Radheyojha096
+निर्माता: Radhey Kishan Ojha
+📞 सहायता: https://t.me/Radheyojha096
 
 """
         await message.edit_text(completion_text)

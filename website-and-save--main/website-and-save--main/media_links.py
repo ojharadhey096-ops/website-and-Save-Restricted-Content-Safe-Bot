@@ -208,8 +208,10 @@ def get_public_base_url(base_url=None):
             or os.environ.get("RAILWAY_PUBLIC_DOMAIN")
             or os.environ.get("RAILWAY_STATIC_URL")
             or os.environ.get("RENDER_EXTERNAL_URL")
+            or os.environ.get("WEBSITE_URL")
             or os.environ.get("APP_URL")
             or os.environ.get("BASE_URL")
+            or "https://website-and-save-production-a359f624.up.railway.app"
             or ""
         ).strip()
 

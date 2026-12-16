@@ -82,8 +82,8 @@ def test_get_archive_chat_ids_includes_configured_channel(monkeypatch):
 def test_format_progress_bar_contains_percentage_and_label():
     text = format_progress_bar(60, "Downloading media", "Please wait")
     assert "60%" in text
-    assert "Downloading media" in text
-    assert "Please wait" in text
+    assert "डाउनलोड जारी है" in text
+    assert "कृपया प्रतीक्षा करें" in text
     assert any(sticker in text for sticker in stream_module.LINK_PROGRESS_STICKERS)
 
 
@@ -258,7 +258,7 @@ def test_download_failure_still_tries_channel_link_fallback(monkeypatch, tmp_pat
     run_direct_media_job(monkeypatch, IncomingMessage())
 
     assert appended == []
-    assert any("Trying channel fallback" in update for update in updates)
+    assert any("चैनल पर भेजने का प्रयास जारी है" in update for update in updates)
     assert any("https://example.com/study/watch/tg-token" in update for update in updates)
     assert not any("https://t.me/stream/" in update for update in updates)
 

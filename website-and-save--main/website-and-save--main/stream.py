@@ -30,18 +30,38 @@ from safe_repo.core.workers import get_worker_manager, register_handler
 logger = logging.getLogger(__name__)
 LINK_PROGRESS_STICKERS = ("🎬", "🎞️", "🍿", "📽️", "✨")
 LINK_PROGRESS_SPINNERS = ("⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏")
+HINDI_PROGRESS_TEXT = {
+    "Download complete": "डाउनलोड पूरा हुआ",
+    "Downloading media": "डाउनलोड जारी है",
+    "Please wait": "कृपया प्रतीक्षा करें",
+    "Preparing the website link": "वेबसाइट लिंक तैयार किया जा रहा है",
+    "Preparing website player": "वेबसाइट प्लेयर तैयार हो रहा है",
+    "Starting media processing": "मीडिया तैयार किया जा रहा है",
+    "Trying channel fallback": "चैनल पर भेजने का प्रयास जारी है",
+    "Generating your watch link": "वीडियो देखने का लिंक बनाया जा रहा है",
+    "Queued media": "मीडिया कतार में है",
+    "Waiting for a download worker": "डाउनलोड शुरू होने की प्रतीक्षा है",
+}
 
 
-def format_progress_bar(percent, title="Processing", note="Please wait", frame=0):
+def format_progress_bar(
+    percent,
+    title="प्रक्रिया जारी है",
+    note="कृपया प्रतीक्षा करें",
+    frame=0,
+):
     """Create a compact link-generation bar, independent of transfer progress."""
     percent = max(0, min(100, int(percent)))
     filled = max(1, int(round(percent / 10)))
     empty = 10 - filled
     bar = "█" * filled + "░" * empty
+    title = HINDI_PROGRESS_TEXT.get(title, title)
+    note = HINDI_PROGRESS_TEXT.get(note, note)
     return (
         f"{LINK_PROGRESS_SPINNERS[frame % len(LINK_PROGRESS_SPINNERS)]} "
-        f"{LINK_PROGRESS_STICKERS[frame % len(LINK_PROGRESS_STICKERS)]} **{title}**\n"
-        f"[{bar}] {percent}%\n"
+        f"{LINK_PROGRESS_STICKERS[frame % len(LINK_PROGRESS_STICKERS)]} "
+        f"**{title}**\n"
+        f"📊 [{bar}] {percent}%\n"
         f"{note}"
     )
 
@@ -49,10 +69,10 @@ def format_progress_bar(percent, title="Processing", note="Please wait", frame=0
 def format_failure_message(reason="Stream setup failed"):
     """Return a friendly failure message for link generation issues."""
     return (
-        "⚠️ Stream link generate nahi ho paya.\n\n"
-        f"Reason: {reason}\n\n"
-        "Large files ke liye bot ko public stream channel mein post permission "
-        "chahiye. Website player ke liye `PUBLIC_BASE_URL` bhi set hona chahiye."
+        "⚠️ वेबसाइट लिंक तैयार नहीं हो पाया।\n\n"
+        f"कारण: {reason}\n\n"
+        "बड़ी फ़ाइलों के लिए बॉट को सार्वजनिक स्ट्रीम चैनल में पोस्ट करने की अनुमति दें। "
+        "वेबसाइट लिंक के लिए `PUBLIC_BASE_URL` को अपने Railway डोमेन पर सेट करें।"
     )
 
 

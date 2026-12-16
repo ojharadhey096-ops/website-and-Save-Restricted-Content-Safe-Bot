@@ -74,19 +74,20 @@ def home():
     filter_summary = index.get("filter_summary", {})
 
     return render_template_string("""
-    <html>
+    <html lang="hi">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>StudyHub by Safe Repo</title>
+        <title>StudyHub | आपकी डिजिटल पाठशाला</title>
+        <meta name="description" content="विषय के अनुसार अध्ययन वीडियो खोजें और सुरक्षित रूप से देखें।">
         <style>
           :root { color-scheme: dark; }
-          body { margin:0; font-family:Inter, Arial, sans-serif; background:linear-gradient(135deg,#020617,#111827 50%,#0f172a); color:#f8fafc; }
+          body { margin:0; font-family:Inter, "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif; background:linear-gradient(135deg,#020617,#111827 50%,#0f172a); color:#f8fafc; }
           .wrap { max-width: 1280px; margin:0 auto; padding:24px; }
           .topbar { position:sticky; top:0; z-index:20; display:flex; justify-content:space-between; align-items:center; padding:12px 16px; margin:0 auto 16px; max-width:1280px; border-radius:999px; background:rgba(2,6,23,0.75); border:1px solid rgba(148,163,184,0.25); backdrop-filter:blur(12px); }
           .topbar a { color:white; text-decoration:none; margin-right:12px; font-weight:600; }
           .topbar .right { display:flex; align-items:center; gap:10px; }
-          .theme-toggle { border:none; border-radius:999px; padding:8px 10px; background:#2563eb; color:white; cursor:pointer; }
+          .theme-toggle { border:none; border-radius:999px; padding:8px 10px; background:linear-gradient(135deg,#2563eb,#7c3aed); color:white; cursor:pointer; }
           .hero { padding:32px; border-radius:24px; background:linear-gradient(135deg,#1d4ed8,#0f766e); box-shadow:0 20px 45px rgba(0,0,0,0.25); }
           .hero h1 { margin:0 0 8px; font-size:2rem; }
           .hero p { color:#e2e8f0; margin:0 0 16px; }
@@ -106,6 +107,12 @@ def home():
           .subject-banner a { color:#93c5fd; text-decoration:none; font-weight:600; }
           .video-grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); }
           .video-item { display:flex; flex-direction:column; gap:10px; padding:14px; background:#111827; border:1px solid rgba(148,163,184,0.2); border-radius:14px; min-height:190px; }
+          .featured-card,.video-item,.card { transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease; }
+          .featured-card:hover,.video-item:hover { transform:translateY(-3px); border-color:#38bdf8; box-shadow:0 16px 36px rgba(2,132,199,.14); }
+          .search-box input:focus { outline:2px solid #67e8f9; outline-offset:2px; }
+          .search-box button,.actions a { transition:transform .18s ease,filter .18s ease; }
+          .search-box button:hover,.actions a:hover { transform:translateY(-1px); filter:brightness(1.12); }
+          @media(max-width:620px) { .wrap{padding:14px}.topbar{border-radius:18px;margin:0 10px 12px}.hero{padding:22px}.topbar .right{gap:4px}.topbar a{margin-right:6px} }
           .actions a { color:#93c5fd; text-decoration:none; margin-right:8px; }
           a { color:#93c5fd; }
           .theme-note { font-size:0.84rem; color:#cbd5e1; margin-top:6px; }
@@ -124,79 +131,79 @@ def home():
         <div class="topbar">
           <div><strong>StudyHub</strong></div>
           <div class="right">
-            <a href="/">Home</a>
-            <a href="/study">Study</a>
-            <button class="theme-toggle" type="button" onclick="toggleTheme()">☀️</button>
+            <a href="/">होम</a>
+            <a href="/study">अध्ययन</a>
+            <button class="theme-toggle" type="button" aria-label="थीम बदलें" onclick="toggleTheme()">☀️</button>
           </div>
         </div>
         <div class="wrap">
           <div class="hero">
-            <h1>StudyHub by Safe Repo</h1>
-            <p>Premium study videos, subject-wise playlists, and instant public playback links from the same media archive.</p>
+            <h1>StudyHub — आपकी डिजिटल पाठशाला</h1>
+            <p>स्वीकृत वीडियो, विषय के अनुसार प्लेलिस्ट और पढ़ाई के लिए आसान वीडियो प्लेयर।</p>
             {% if filter_summary.subject or filter_summary.date or filter_summary.q or filter_summary.folder %}
-            <div class="theme-note" style="margin-bottom:10px;">Showing results for: {% if filter_summary.subject %}subject={{ filter_summary.subject }}{% endif %}{% if filter_summary.folder %} · folder={{ filter_summary.folder }}{% endif %}{% if filter_summary.date %} · date={{ filter_summary.date }}{% endif %}{% if filter_summary.q %} · search={{ filter_summary.q }}{% endif %}</div>
+            <div class="theme-note" style="margin-bottom:10px;">फ़िल्टर किए गए परिणाम: {% if filter_summary.subject %}विषय={{ filter_summary.subject }}{% endif %}{% if filter_summary.folder %} · फ़ोल्डर={{ filter_summary.folder }}{% endif %}{% if filter_summary.date %} · तारीख={{ filter_summary.date }}{% endif %}{% if filter_summary.q %} · खोज={{ filter_summary.q }}{% endif %}</div>
             {% endif %}
             <form class="search-box" action="/" method="get" style="margin-top:14px;">
-              <input type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="Search chapters, topics, or subjects" />
-              <input type="text" name="subject" value="{{ request.args.get('subject','') }}" placeholder="Subject" />
-              <input type="text" name="folder" value="{{ request.args.get('folder','') }}" placeholder="Folder" />
-              <input type="text" name="date" value="{{ request.args.get('date','') }}" placeholder="Date (YYYY-MM-DD)" />
-              <button type="submit">Apply</button>
-              <a href="/" style="padding:12px 16px; border-radius:999px; border:none; background:rgba(255,255,255,0.14); color:white; text-decoration:none; font-weight:700;">Clear</a>
+              <input type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="पाठ, विषय या अध्याय खोजें" aria-label="खोज शब्द" />
+              <input type="text" name="subject" value="{{ request.args.get('subject','') }}" placeholder="विषय" aria-label="विषय" />
+              <input type="text" name="folder" value="{{ request.args.get('folder','') }}" placeholder="फ़ोल्डर" aria-label="फ़ोल्डर" />
+              <input type="text" name="date" value="{{ request.args.get('date','') }}" placeholder="तारीख (YYYY-MM-DD)" aria-label="तारीख" />
+              <button type="submit">🔎 खोजें</button>
+              <a href="/" style="padding:12px 16px; border-radius:999px; border:none; background:rgba(255,255,255,0.14); color:white; text-decoration:none; font-weight:700;">साफ़ करें</a>
             </form>
             <div class="stats">
               <div class="card">
                 <div><strong>{{ videos|length }}</strong></div>
-                <div class="muted">Saved study videos</div>
+                <div class="muted">उपलब्ध अध्ययन वीडियो</div>
               </div>
               <div class="card">
                 <div><strong>{{ subjects|length }}</strong></div>
-                <div class="muted">Subject categories</div>
+                <div class="muted">विषय श्रेणियाँ</div>
               </div>
               <div class="card">
                 <div><strong>{{ featured|length }}</strong></div>
-                <div class="muted">Featured picks</div>
+                <div class="muted">चुने हुए वीडियो</div>
               </div>
             </div>
           </div>
 
           <div class="section">
-            <h2>Featured</h2>
+            <h2>⭐ खास वीडियो</h2>
             <div class="featured">
               {% if featured %}
                 {% for item in featured %}
                   <div class="featured-card">
                     <div class="thumb">
-                      {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" />{% else %}{{ (item.subject or 'Study')[:2].upper() }}{% endif %}
+                      {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" />{% else %}{{ (item.subject or 'पढ़ाई')[:2] }}{% endif %}
                     </div>
                     <strong>{{ item.title }}</strong>
                     <div class="muted">{{ item.subject }} · {{ item.category }}</div>
-                    <div class="theme-note">Popular pick for quick revision and revision notes.</div>
+                    <div class="theme-note">दोहराई और तेज़ पढ़ाई के लिए चुना गया।</div>
                     <div class="actions" style="margin-top:10px;">
-                      <a href="{{ item.watch_url }}">Watch</a>
-                      <a href="{{ item.player_url }}">Player</a>
+                      <a href="{{ item.watch_url }}">▶️ देखें</a>
+                      <a href="{{ item.player_url }}">वीडियो प्लेयर</a>
                     </div>
                   </div>
                 {% endfor %}
               {% else %}
-                <div class="card">No featured videos yet.</div>
+                <div class="card">अभी कोई खास वीडियो उपलब्ध नहीं है।</div>
               {% endif %}
             </div>
           </div>
 
           {% if playlists %}
             <div class="section">
-              <h2>Subject playlists</h2>
+              <h2>📚 विषय के अनुसार प्लेलिस्ट</h2>
               <div class="video-grid">
                 {% for playlist in playlists %}
                   <div class="video-item">
                     <div class="thumb">{{ playlist.subject[:2].upper() }}</div>
                     <div>
                       <strong>{{ playlist.subject }}</strong>
-                      <div class="muted">{{ playlist.videos|length }} videos ready for quick study</div>
+                      <div class="muted">झटपट पढ़ाई के लिए {{ playlist.videos|length }} वीडियो</div>
                     </div>
                     <div class="actions">
-                      <a href="/study?subject={{ playlist.subject|urlencode }}&folder={{ playlist.folder|urlencode }}">Open playlist</a>
+                      <a href="/study?subject={{ playlist.subject|urlencode }}&folder={{ playlist.folder|urlencode }}">प्लेलिस्ट खोलें</a>
                     </div>
                   </div>
                 {% endfor %}
@@ -215,23 +222,23 @@ def home():
                   <div class="subject-banner">
                     <div>
                       <h3 style="margin:0 0 6px;">{{ subject.name }}</h3>
-                      <div class="muted">{{ subject_videos|length }} videos • curated for focused study</div>
+                      <div class="muted">एकाग्र पढ़ाई के लिए {{ subject_videos|length }} वीडियो</div>
                     </div>
-                    <a href="/study?subject={{ subject.name|urlencode }}">Open {{ subject.name }} page</a>
+                    <a href="/study?subject={{ subject.name|urlencode }}">{{ subject.name }} के वीडियो देखें</a>
                   </div>
                   <div class="video-grid">
                     {% for item in subject_videos[:6] %}
                       <div class="video-item">
                         <div class="thumb">
-                          {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" />{% else %}{{ subject.name[:2].upper() }}{% endif %}
+                          {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" />{% else %}{{ subject.name[:2] }}{% endif %}
                         </div>
                         <div>
                           <strong>{{ item.title }}</strong>
                           <div class="muted">{{ (item.description or 'Study video')[:120] }}{% if item.description and item.description|length > 120 %}...{% endif %}</div>
                         </div>
                         <div class="actions">
-                          <a href="{{ item.watch_url }}">Watch</a>
-                          <a href="{{ item.player_url }}">Player</a>
+                          <a href="{{ item.watch_url }}">▶️ देखें</a>
+                          <a href="{{ item.player_url }}">वीडियो प्लेयर</a>
                         </div>
                       </div>
                     {% endfor %}
@@ -241,7 +248,7 @@ def home():
             {% endfor %}
           {% else %}
             <div class="section">
-              <div class="card">No videos yet.</div>
+              <div class="card">अभी कोई स्वीकृत वीडियो नहीं है।</div>
             </div>
           {% endif %}
         </div>
@@ -277,15 +284,15 @@ def study_home():
     filter_summary = index.get("filter_summary", {})
 
     return render_template_string("""
-    <html>
+    <html lang="hi">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Study Platform</title>
+        <title>StudyHub | अध्ययन सामग्री</title>
         <style>
           :root { color-scheme:dark; --bg:#080d18; --panel:#111a2b; --line:#263752; --text:#edf4ff; --muted:#9aabc5; --mint:#82e2c2; --blue:#92baff; }
           * { box-sizing:border-box; }
-          body { margin:0; font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; background:radial-gradient(ellipse at 50% -18%,#203a5b 0,var(--bg) 58%); color:var(--text); min-height:100vh; }
+          body { margin:0; font-family:Inter,"Noto Sans Devanagari","Nirmala UI",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; background:radial-gradient(ellipse at 50% -18%,#203a5b 0,var(--bg) 58%); color:var(--text); min-height:100vh; }
           a { color:var(--blue); }
           .wrap { max-width:1320px; margin:0 auto; padding:26px 22px 56px; }
           .topbar { position:sticky; top:10px; z-index:20; display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 18px; margin:10px auto 16px; max-width:1320px; border-radius:16px; background:rgba(12,20,34,.92); border:1px solid var(--line); box-shadow:0 12px 34px #0003; }
@@ -322,49 +329,49 @@ def study_home():
         <div class="topbar">
           <div><strong>StudyHub</strong></div>
           <div class="right">
-            <a href="/">Home</a>
-            <a href="/study">Study</a>
-            <button class="theme-toggle" type="button" onclick="toggleTheme()">☀️</button>
+            <a href="/">होम</a>
+            <a href="/study">अध्ययन</a>
+            <button class="theme-toggle" type="button" aria-label="थीम बदलें" onclick="toggleTheme()">☀️</button>
           </div>
         </div>
         <div class="wrap">
           <div class="hero">
-            <h1>Study Platform</h1>
-            <p>Browse videos by subject, folder, category, and recent uploads in one clean place.</p>
-            <div class="muted" style="margin-top:8px;">Home / Study{% if filter_summary.subject %} / {{ filter_summary.subject }}{% endif %}</div>
+            <h1>आपकी अध्ययन सामग्री</h1>
+            <p>विषय, फ़ोल्डर और श्रेणी के अनुसार स्वीकृत वीडियो खोजें और पढ़ाई जारी रखें।</p>
+            <div class="muted" style="margin-top:8px;">होम / अध्ययन{% if filter_summary.subject %} / {{ filter_summary.subject }}{% endif %}</div>
             <form method="get" action="/study" style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
-              <input type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="Search title / topic" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:220px;" />
-              <input type="text" name="subject" value="{{ request.args.get('subject','') }}" placeholder="Subject" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:140px;" />
-              <input type="text" name="folder" value="{{ request.args.get('folder','') }}" placeholder="Folder" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:140px;" />
-              <input type="text" name="date" value="{{ request.args.get('date','') }}" placeholder="Date (YYYY-MM-DD)" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:160px;" />
-              <button type="submit" style="padding:10px 14px; border-radius:8px; border:none; background:#0f172a; color:white;">Filter</button>
-              <a href="/study" style="padding:10px 14px; border-radius:8px; background:#1d4ed8; color:white; text-decoration:none;">Clear</a>
+              <input type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="शीर्षक या विषय खोजें" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:220px;" />
+              <input type="text" name="subject" value="{{ request.args.get('subject','') }}" placeholder="विषय" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:140px;" />
+              <input type="text" name="folder" value="{{ request.args.get('folder','') }}" placeholder="फ़ोल्डर" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:140px;" />
+              <input type="text" name="date" value="{{ request.args.get('date','') }}" placeholder="तारीख (YYYY-MM-DD)" style="padding:10px; border-radius:8px; border:1px solid #1d4ed8; min-width:160px;" />
+              <button type="submit" style="padding:10px 14px; border-radius:8px; border:none; background:#0f172a; color:white;">🔎 खोजें</button>
+              <a href="/study" style="padding:10px 14px; border-radius:8px; background:#1d4ed8; color:white; text-decoration:none;">साफ़ करें</a>
             </form>
             {% if filter_summary.subject or filter_summary.date or filter_summary.q or filter_summary.folder %}
-            <p style="margin-top:10px; color:#e2e8f0;">Showing results for: {% if filter_summary.subject %}subject={{ filter_summary.subject }}{% endif %}{% if filter_summary.folder %} · folder={{ filter_summary.folder }}{% endif %}{% if filter_summary.date %} · date={{ filter_summary.date }}{% endif %}{% if filter_summary.q %} · search={{ filter_summary.q }}{% endif %}</p>
+            <p style="margin-top:10px; color:#e2e8f0;">फ़िल्टर किए गए परिणाम: {% if filter_summary.subject %}विषय={{ filter_summary.subject }}{% endif %}{% if filter_summary.folder %} · फ़ोल्डर={{ filter_summary.folder }}{% endif %}{% if filter_summary.date %} · तारीख={{ filter_summary.date }}{% endif %}{% if filter_summary.q %} · खोज={{ filter_summary.q }}{% endif %}</p>
             {% endif %}
           </div>
           <div class="card" style="margin-top:16px;">
-            <h3>Subject playlists</h3>
+            <h3>📚 विषय की प्लेलिस्ट</h3>
             {% for playlist in playlists %}
               <a href="/study?subject={{ playlist.subject|urlencode }}&folder={{ playlist.folder|urlencode }}" class="pill" style="text-decoration:none; color:white;">{{ playlist.subject }} / {{ playlist.folder }} ({{ playlist.videos|length }})</a>
             {% endfor %}
           </div>
           <div class="grid">
             <div class="card">
-              <h3>Subjects</h3>
+              <h3>विषय</h3>
               {% for subject in subjects %}
                 <a href="/study?subject={{ subject.name|urlencode }}" class="pill" style="text-decoration:none; color:white;">{{ subject.name }} ({{ subject.count }})</a>
               {% endfor %}
             </div>
             <div class="card">
-              <h3>Categories</h3>
+              <h3>श्रेणियाँ</h3>
               {% for category in categories %}
                 <span class="pill secondary">{{ category.name }} ({{ category.count }})</span>
               {% endfor %}
             </div>
             <div class="card">
-              <h3>Folders</h3>
+              <h3>फ़ोल्डर</h3>
               {% for folder in folders %}
                 <a class="pill" href="/study?folder={{ folder.name|urlencode }}" style="text-decoration:none; color:white;">{{ folder.name }} ({{ folder.count }})</a>
               {% endfor %}
@@ -372,30 +379,30 @@ def study_home():
           </div>
           <div class="grid" style="margin-top:16px;">
             <div class="card">
-              <h3>Videos</h3>
+              <h3>🎬 वीडियो</h3>
               <div class="list">
                 {% for item in videos %}
                   <a href="{{ item.watch_url }}">
                     <strong>{{ item.title }}</strong>
                     <div class="muted">{{ item.subject }} · {{ item.folder or 'General' }}</div>
-                    <div class="muted">▶ Watch now</div>
+                    <div class="muted">▶ अभी देखें</div>
                   </a>
                 {% endfor %}
               </div>
             </div>
             <div class="card">
-              <h3>Featured</h3>
+              <h3>⭐ खास वीडियो</h3>
               <div class="list">
                 {% for item in featured %}
                   <a href="{{ item.watch_url }}">
                     <strong>{{ item.title }}</strong>
-                    <div class="muted">⭐ Featured · {{ item.subject }}</div>
+                    <div class="muted">⭐ चुना हुआ · {{ item.subject }}</div>
                   </a>
                 {% endfor %}
               </div>
             </div>
             <div class="card">
-              <h3>Latest</h3>
+              <h3>🕒 नए वीडियो</h3>
               <div class="list">
                 {% for item in latest %}
                   <a href="{{ item.watch_url }}">
@@ -406,12 +413,12 @@ def study_home():
               </div>
             </div>
             <div class="card">
-              <h3>Trending</h3>
+              <h3>🔥 लोकप्रिय वीडियो</h3>
               <div class="list">
                 {% for item in trending %}
                   <a href="{{ item.watch_url }}">
                     <strong>{{ item.title }}</strong>
-                    <div class="muted">🔥 {{ item.views }} views</div>
+                    <div class="muted">🔥 {{ item.views }} बार देखा गया</div>
                   </a>
                 {% endfor %}
               </div>
@@ -1236,7 +1243,7 @@ def stop_bot_process():
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
+    port = int(os.environ.get("PORT", 8080))
 
     # Start bot process in background for all environments
     # This ensures both Flask app (health check) and bot are running

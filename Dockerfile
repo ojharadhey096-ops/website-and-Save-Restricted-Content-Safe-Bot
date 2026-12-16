@@ -5,6 +5,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+EXPOSE 8080
 COPY website-and-save--main/website-and-save--main/requirements.txt .
 RUN pip3 install --no-cache-dir wheel \
     && pip3 install --no-cache-dir -U -r requirements.txt

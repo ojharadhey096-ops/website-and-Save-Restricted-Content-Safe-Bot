@@ -7,11 +7,11 @@
 from config import WEBSITE_URL
 
 BOT_NAME = "RADHEY SAVE BOT"
-BOT_TAGLINE = "Your Smart Media Assistant"
-HINDI_WELCOME = "पधारो सा! आपका स्वागत है।"
-CREATOR = "Made By Radhey Kishan Ojha ❤️"
+BOT_TAGLINE = "आपका स्मार्ट मीडिया सहायक"
+HINDI_WELCOME = "नमस्कार! आपका हार्दिक स्वागत है।"
+CREATOR = "निर्माता: Radhey Kishan Ojha ❤️"
 CONTACT_LINK = "https://t.me/cet102026"
-WEBSITE_LABEL = "🌐 Website Player (Port 8080)"
+WEBSITE_LABEL = "🌐 वेबसाइट देखें"
 
 START_TXT = """
 ✨═══════════════════════════════════════════════════════════✨
@@ -20,26 +20,25 @@ START_TXT = """
 
 {hi_welcome}
 
-👋 नमस्ते {mention}! आप **RADHEY SAVE BOT** में स्वागत है।
+👋 नमस्ते {mention}! **RADHEY SAVE BOT** में आपका स्वागत है।
 
-🔥 **फ्यूचरिस्टिक 3D वेलकम** – रॉयल राजस्थानी स्टाइल
+📥 टेलीग्राम मीडिया को आसानी से डाउनलोड और सहेजें।
 
-📋 **कमांड्स:**
-• /start – वेलकम मैसेज
-• /help – उपयोग गाइड
-• /settings – सेटिंग्स पैनल
-• /login – लॉगिन करें
-• /batch –バル्क डाउनलोड
-• /queue – कतार स्थिति
-• /status – रियल टाइम स्थिति
-• /contact – हमसे संपर्क करें
+📋 **मुख्य कमांड**
+🔹 /help — इस्तेमाल करने का तरीका
+🔹 /settings — अपनी सेटिंग बदलें
+🔹 /login — अपना टेलीग्राम सत्र जोड़ें
+🔹 /batch — कई लिंक एक साथ भेजें
+🔹 /queue — काम की कतार देखें
+🔹 /status — काम की मौजूदा स्थिति
+🔹 /contact — सहायता के लिए संपर्क करें
 
-🔐 लॉगिन: {session_status}
+🔐 **सत्र की स्थिति:** {session_status}
 
-💬 **डेली मोटिवेशन:**
+💬 **आज की प्रेरणा**
 "{quote}"
 
-😄 **हिंदी मज़ाक:**
+😄 **एक छोटी-सी मुस्कान**
 {joke}
 
 {creator}
@@ -53,16 +52,16 @@ Hi, welcome to Advance Content Saver Bot, designed to save restricted messages f
 
 # Hindi jokes for welcome message
 HINDI_JOKES = [
-    ("इंटरनेट इतना स्लो है, स्नेल भी आगे निकल गया।", ""),
-    ("सर्वर ने बोला \"कुछ देर और\", इंटरनेट ने बोला \"अभी आ रहा हूँ\"।", ""),
-    ("यह डाउनलोड इतना स्लो है, पुराना फोन भी jealous हो गया।", ""),
-    ("नेटवर्क ने मुझे ब्लॉक कर दिया, कहा \"ज़्यादा डाउनलोड कर रहा है तू\"।", ""),
-    ("प्रोग्रेस बार ने मुझसे कहा, \"बॉस, मैं तो पूरा हो गया, तू रुक क्यों रहा है?\"", ""),
-    ("फाइल आ रही है बॉस, बस नेटवर्क चाय पर गया है।", ""),
-    ("डाउनलोड पूरी होने का इंतजार, जैसे एग्जाम रिजल्ट का इंतजार।", ""),
-    ("यह प्रोग्रेस बार इतना कूल है, कि AC की ज़रूरत नहीं पड़ती।", ""),
-    ("फाइल आ रही है slowly slowly, जैसे कॉफी शॉप में लाइन लगी हो।", ""),
-    ("सर्वर ने मुझे फ्रेंड रिक्वेस्ट भेजी, कहा \"डाउनलोड करने का है प्लान\"।", ""),
+    ("इंटरनेट इतना धीमा था कि घोंघा भी आगे निकल गया।", ""),
+    ("सर्वर बोला, “थोड़ा इंतज़ार करो”; इंटरनेट बोला, “मैं रास्ते में हूँ!”", ""),
+    ("फ़ाइल इतनी धीरे आ रही थी कि पुराना फ़ोन भी बेचैन हो गया।", ""),
+    ("नेटवर्क ने कहा, “बस करो, अब मेरी भी छुट्टी होने दो!”", ""),
+    ("प्रगति पट्टी बोली, “मैं पूरी हो गई, अब तुम भी चलो!”", ""),
+    ("फ़ाइल आ रही है, बस नेटवर्क चाय पीने गया है।", ""),
+    ("फ़ाइल पूरी होने का इंतज़ार, परीक्षा के नतीजे जैसा लगता है।", ""),
+    ("प्रगति पट्टी इतनी चमकीली है कि अलग से रोशनी की ज़रूरत नहीं।", ""),
+    ("फ़ाइल धीरे-धीरे आ रही है, जैसे दुकान पर लंबी कतार हो।", ""),
+    ("सर्वर ने पूछा, “आज कितनी फ़ाइलें डाउनलोड करने का इरादा है?”", ""),
 ]
 
 # Original START_TXT preserved for backward compatibility
@@ -72,19 +71,16 @@ Hi, welcome to Advance Content Saver Bot, designed to save restricted messages f
 
 # Motivational quotes related to study (Hindi and English)
 MOTIVATIONAL_QUOTES = [
-    # English
-    "The only way to do great work is to love what you do. - Steve Jobs",
-    "Success is not final, failure is not fatal: it is the courage to continue that counts. - Winston Churchill",
-    "Don't watch the clock; do what it does. Keep going. - Sam Levenson",
-    "The future belongs to those who believe in the beauty of their dreams. - Eleanor Roosevelt",
-    "Believe you can and you're halfway there. - Theodore Roosevelt",
-    "Education is the passport to the future, for tomorrow belongs to those who prepare for it today. - Malcolm X",
-    "The secret of getting ahead is getting started. - Mark Twain",
-    "Every strike brings me closer to the next home run. - Babe Ruth",
-    "Hardships often prepare ordinary people for an extraordinary destiny. - C.S. Lewis",
-    "Your time is limited, don't waste it living someone else's life. - Steve Jobs",
-    
-    # Hindi
+    "महान काम करने का एक ही तरीका है—अपने काम से प्रेम करना।",
+    "सफलता अंतिम पड़ाव नहीं और असफलता अंत नहीं; आगे बढ़ते रहने का साहस ही मायने रखता है।",
+    "घड़ी को मत देखो; उसकी तरह चलते रहो।",
+    "भविष्य उन्हीं का है जो अपने सपनों पर विश्वास करते हैं।",
+    "यदि तुम्हें विश्वास है कि तुम कर सकते हो, तो आधी मंज़िल तय हो चुकी है।",
+    "आज की तैयारी ही कल के उज्ज्वल भविष्य का रास्ता है।",
+    "आगे बढ़ने का रहस्य है—शुरुआत करना।",
+    "हर प्रयास तुम्हें सफलता के और करीब ले जाता है।",
+    "कठिनाइयाँ साधारण लोगों को असाधारण बनने के लिए तैयार करती हैं।",
+    "अपना समय व्यर्थ न जाने दो; अपने सपनों के लिए काम करो।",
     "जीवन में सफलता का कोई ईश्वर नहीं होता, केवल एक कोशिश करने वाला होता है।",
     "अपने लक्ष्य की ओर बढ़ते रहो, चाहे रास्ता कितना ही कठिन क्यों न हो।",
     "सफलता का मार्ग कभी भी सीधा नहीं होता, इसे प्राप्त करने के लिए मेहनत करनी पड़ती है।",
@@ -104,75 +100,68 @@ According to my database, you've not joined the updates channel yet. If you want
 """
 
 HELP_TXT = """
-HELP SECTION 📝
+📝 **सहायता और इस्तेमाल का तरीका**
 
-🛠️ /settings - Open settings to set your requirements.
+⚙️ /settings — अपनी पसंद की सेटिंग चुनें।
 
-🔒 /login - Login to your userbot session.
+🔐 /login — अपना टेलीग्राम सत्र जोड़ें।
 
-📦 /batch - Download bulk links in a systematic way.
+📦 /batch — कई संदेश लिंक एक साथ डाउनलोड करें।
 
-⛔ /cancel - Stop batch processing.
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-📥 HOW TO COPY MEDIA FROM BOT:
-
-1️⃣ Login First:
-• Use /login command
-• Send your session string
-• Wait for confirmation
-
-2️⃣ Send Media Links:
-• Public channels: https://t.me/channel_name/message_id
-• Private channels: https://t.me/c/channel_id/message_id
-• Bot messages: https://t.me/b/bot_username/message_id
-
-3️⃣ Batch Download:
-• Use /batch command
-• Send start link: https://t.me/c/123456/100
-• Send end link: https://t.me/c/123456/105
-• Bot will download messages 100-105
-
-4️⃣ Customize Output:
-• Use /settings to set caption, thumbnail, etc.
-• Set custom rename tags
-• Configure destination chat
+⛔ /cancel — चल रहा बैच रोकें।
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-⚡ SUPPORTED MEDIA TYPES:
-• 📹 Videos (MP4, MKV, etc.)
-• 📸 Photos/Images
-• 📄 Documents (PDF, ZIP, etc.)
-• 🎵 Audio files
-• 📝 Text messages
+📥 **मीडिया सहेजने का तरीका**
+
+1️⃣ **पहले लॉगिन करें**
+• /login कमांड भेजें।
+• निर्देशों के अनुसार अपना सत्र जोड़ें।
+• पुष्टि मिलने तक प्रतीक्षा करें।
+
+2️⃣ **संदेश का लिंक भेजें**
+• सार्वजनिक चैनल: https://t.me/channel_name/message_id
+• निजी चैनल: https://t.me/c/channel_id/message_id
+• बॉट संदेश: https://t.me/b/bot_username/message_id
+
+3️⃣ **एक साथ कई संदेश**
+• /batch भेजें।
+• पहला संदेश लिंक और फिर आख़िरी संदेश लिंक भेजें।
+• बॉट बीच के संदेशों को क्रम से संसाधित करेगा।
+
+4️⃣ **अपनी पसंद तय करें**
+• /settings से कैप्शन, थंबनेल और फ़ाइल का नाम बदलें।
+• भेजने के लिए गंतव्य चैट चुनें।
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-📞 NEED HELP? Contact @Radheyojha096
+⚡ **समर्थित फ़ाइलें**
+• 📹 वीडियो  • 📸 तस्वीरें
+• 📄 दस्तावेज़  • 🎵 ऑडियो
+• 📝 टेक्स्ट संदेश
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📞 सहायता: @Radheyojha096
 """
 
 HELP2_TXT = """
-🕵️ Help:
+🕵️ **लिंक इस्तेमाल करने की जानकारी**
 
-FOR PUBLIC AND PRIVATE CHANNEL OR GROUP:
-- First, log in.
-- Then send the message link of any channel that you've joined in your login account.
+**सार्वजनिक या निजी चैनल/समूह**
+पहले /login करें, फिर उस संदेश का लिंक भेजें जिसे आपका लॉगिन किया हुआ खाता देख सकता है।
 
-FOR BOT:
-- Send the link in this format: https://t.me/b/bot_username/message_id (use Plus Messenger for message_id)
+**बॉट के संदेश**
+इस प्रारूप का लिंक भेजें: https://t.me/b/bot_username/message_id
 
-FOR GROUP TOPIC:
-- (For Private Group) Group topic link is like: https://t.me/c/xxxxxxxxx/first_id/second_id
-But, send it like this: https://t.me/c/xxxxxxx/second_id (remove first id and one /)
-- (For Public Group) Follow the private link step but remove "/c" from the link. Ex - https://t.me/username/second_id
+**समूह के विषय**
+निजी समूह के लिंक में विषय वाला पहला संदेश क्रमांक हटाकर लिंक भेजें।
+सार्वजनिक समूह के लिए लिंक में `/c/` हटाकर भेजें।
 
-#FAQ:
+**आम समस्या**
+अगर बॉट चैनल में शामिल होने को कहे, तो अपने खाते से चैनल जाँचें और फिर कोशिश करें।
 
-- If the bot says "Have you joined the channel?" then just log in again to the bot and try.
-
-- If your batch is stuck, then use /stop.
+अगर बैच अटक जाए, तो /cancel भेजें।
 """
 
 ADMIN_TXT = """
@@ -199,13 +188,13 @@ Welcome to the settings section. Here, you can choose button: caption or session
 PREMIUM_SETTINGS_TXT = """
 ⚙️ **सेटिंग्स पैनल – RADHEY SAVE BOT**
 
-🛠️ अपनी प्राथमिकताएं सेट करें:
+🛠️ अपनी पसंद के अनुसार बॉट तैयार करें:
 
-• 📝 कैप्शन कस्टमाइज़ करें
-• 🖼️ थंबनेल सेट करें
-• 🔄 नाम बदलें (Rename Tag)
-• 🎯 डेस्टिनेशन चैट सेट करें
-• 🔐 लॉगिन / लॉगआउट
+• 📝 अपना कैप्शन चुनें
+• 🖼️ थंबनेल तय करें
+• 🔄 फ़ाइल का नाम बदलने का प्रारूप चुनें
+• 🎯 गंतव्य चैट तय करें
+• 🔐 लॉगिन या लॉगआउट करें
 
 {creator}
 """

@@ -21,6 +21,12 @@ def test_progress_sessions_offer_twelve_visual_styles():
     assert 0 <= ProgressSession().style_index < 12
 
 
+def test_each_new_transfer_gets_a_different_progress_style():
+    sessions = [ProgressSession() for _ in THEME_STYLES]
+
+    assert len({session.style_index for session in sessions}) == len(THEME_STYLES)
+
+
 def test_progress_stickers_show_once_before_the_cycle_repeats():
     session = ProgressSession()
     stickers = [session.next_sticker() for _ in range(len(PROGRESS_STICKERS))]
@@ -54,11 +60,37 @@ def test_transfer_progress_edits_message_and_shows_sticker():
 
     assert message.text is not None
     assert session.stickers[0] in message.text
-    assert "📁 `video.mp4` · `mp4`" in message.text
-    assert f"📊 {choose_progress_style(50, session.style_index)}" in message.text
-    assert "Source Link:" in message.text
-    assert "⚡ `" in message.text and "⏳ `" in message.text
-    assert "Powered by safe_repo" in message.text
+    assert "📁 फ़ाइल: `video.mp4` · प्रकार: `mp4`" in message.text
+    assert f"📊 प्रगति: {choose_progress_style(50, session.style_index)}" in message.text
+    assert "📥 डाउनलोड जारी है" in message.text
+    assert "स्रोत:" in message.text
+    assert "⚡ गति:" in message.text and "⏳ शेष समय:" in message.text
+    assert "Safe Repo द्वारा संचालित" in message.text
+
+
+def test_upload_progress_is_hindi_and_identifies_the_destination():
+    class ProgressMessage:
+        text = None
+
+        async def edit_text(self, text):
+            self.text = text
+
+    message = ProgressMessage()
+    asyncio.run(
+        progress_bar(
+            50,
+            100,
+            "📤 Uploading video...",
+            message,
+            0,
+            "video.mp4",
+            "https://example.com/destination",
+            ProgressSession(),
+        )
+    )
+
+    assert "📤 अपलोड जारी है" in message.text
+    assert "गंतव्य:" in message.text
 
 
 def test_transfer_progress_sends_one_real_telegram_sticker(monkeypatch, tmp_path):

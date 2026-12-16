@@ -48,6 +48,21 @@ def test_health_endpoint_tracks_bot_subprocess(monkeypatch):
     assert response.get_json()["status"] == "degraded"
 
 
+def test_homepage_uses_hindi_labels_and_responsive_devanagari_font():
+    client = app.test_client()
+    response = client.get("/")
+
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    assert '<html lang="hi">' in page
+    assert "आपकी डिजिटल पाठशाला" in page
+    assert "🔎 खोजें" in page
+
+    study_page = client.get("/study")
+    assert study_page.status_code == 200
+    assert "आपकी अध्ययन सामग्री" in study_page.get_data(as_text=True)
+
+
 def test_player_page_offers_1080p_and_extended_playback_controls(monkeypatch):
     token = "a" * 32
     monkeypatch.setattr(app_module, "get_stream_file", lambda _token: {"file_path": "/tmp/video.mp4"})

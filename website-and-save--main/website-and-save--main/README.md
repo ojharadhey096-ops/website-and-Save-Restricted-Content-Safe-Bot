@@ -32,7 +32,10 @@ site-hosted videos in the website player support speeds up to 4×, 10-second ski
 mobile media-session seek controls where the browser supports them. To search by keywords, set a
 YouTube Data API v3 key in the `YOUTUBE_API_KEY` deployment environment variable.
 Direct media links use the website cache up to `MAX_STREAM_FILE_SIZE_MB` (default 5000 MB);
-configure `PUBLIC_BASE_URL` for the public player address. Cached media files are stored separately
+the default Railway website URL is `https://website-and-save-production-a359f624.up.railway.app`.
+Set `WEBSITE_URL` or `PUBLIC_BASE_URL` to your public domain when it changes; do not add `:8080`
+to the public HTTPS address. The Flask server uses Railway's `PORT` value and defaults to port
+`8080` when it is not supplied. Cached media files are stored separately
 from their JSON catalog records. If downloading or caching fails, the bot tries posting to the
 public stream channel; the bot needs permission to post there. Duplicate uploads return their
 existing link instead of adding another catalog item.
