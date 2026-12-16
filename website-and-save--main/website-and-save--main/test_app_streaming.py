@@ -63,6 +63,86 @@ def test_homepage_uses_hindi_labels_and_responsive_devanagari_font():
     assert "आपकी अध्ययन सामग्री" in study_page.get_data(as_text=True)
 
 
+def test_study_page_shows_thumbnail_cards_and_fallbacks(monkeypatch):
+    thumbnail_video = {
+        "token": "thumb",
+        "title": "Physics lesson",
+        "subject": "Physics",
+        "category": "Class 11",
+        "folder": "Mechanics",
+        "thumbnail_url": "https://images.example/physics.jpg",
+        "watch_url": "/study/watch/thumb",
+    }
+    fallback_video = {
+        "token": "fallback",
+        "title": "Chemistry lesson",
+        "subject": "Chemistry",
+        "category": "Class 12",
+        "folder": "Atoms",
+        "thumbnail_url": "",
+        "watch_url": "/study/watch/fallback",
+    }
+    monkeypatch.setattr(
+        app_module,
+        "build_video_index",
+        lambda **_kwargs: {
+            "videos": [thumbnail_video, fallback_video],
+            "featured": [thumbnail_video],
+            "latest": [thumbnail_video],
+            "trending": [fallback_video],
+            "subjects": [],
+            "categories": [],
+            "folders": [],
+            "playlists": [],
+            "filter_summary": {},
+        },
+    )
+
+    response = app.test_client().get("/study")
+
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    assert 'src="https://images.example/physics.jpg"' in page
+    assert 'alt="" loading="lazy" decoding="async"' in page
+    assert "Ch" in page
+    assert 'href="/study/watch/thumb"' in page
+    assert 'href="/study/watch/fallback"' in page
+
+
+def test_admin_login_requires_explicit_credentials(monkeypatch):
+    monkeypatch.delenv("STUDY_ADMIN_USERNAME", raising=False)
+    monkeypatch.delenv("STUDY_ADMIN_PASSWORD", raising=False)
+    monkeypatch.delenv("FLASK_SECRET_KEY", raising=False)
+
+    client = app.test_client()
+    response = client.post(
+        "/admin/login",
+        data={"username": "admin", "password": "admin123"},
+    )
+
+    assert response.status_code == 200
+    assert b"Admin login is not configured" in response.data
+    with client.session_transaction() as admin_session:
+        assert not admin_session.get("is_admin")
+
+
+def test_admin_login_accepts_configured_credentials(monkeypatch):
+    monkeypatch.setenv("STUDY_ADMIN_USERNAME", "site-admin")
+    monkeypatch.setenv("STUDY_ADMIN_PASSWORD", "long-random-test-password")
+    monkeypatch.setenv("FLASK_SECRET_KEY", "persistent-test-secret-key")
+
+    client = app.test_client()
+    response = client.post(
+        "/admin/login",
+        data={"username": "site-admin", "password": "long-random-test-password"},
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/admin/dashboard")
+    with client.session_transaction() as admin_session:
+        assert admin_session.get("is_admin") is True
+
+
 def test_player_page_offers_1080p_and_extended_playback_controls(monkeypatch):
     token = "a" * 32
     monkeypatch.setattr(app_module, "get_stream_file", lambda _token: {"file_path": "/tmp/video.mp4"})

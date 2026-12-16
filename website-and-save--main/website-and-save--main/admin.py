@@ -12,8 +12,6 @@ from media_links import (
 )
 from study import load_catalog_entries
 
-ADMIN_USERNAME = os.environ.get("STUDY_ADMIN_USERNAME", "admin")
-ADMIN_PASSWORD = os.environ.get("STUDY_ADMIN_PASSWORD", "admin123")
 APPROVAL_STATUSES = {"pending", "approved", "rejected"}
 
 
@@ -47,10 +45,22 @@ def _require_admin_post():
 
 
 def admin_login_view():
+    expected_username = os.environ.get("STUDY_ADMIN_USERNAME", "").strip()
+    expected_password = os.environ.get("STUDY_ADMIN_PASSWORD", "")
+    secret_key = os.environ.get("FLASK_SECRET_KEY", "").strip()
+    if not expected_username or not expected_password or not secret_key:
+        return render_template_string(
+            _LOGIN_TEMPLATE,
+            error="Admin login is not configured. Set STUDY_ADMIN_USERNAME, STUDY_ADMIN_PASSWORD, and FLASK_SECRET_KEY.",
+        )
+
     if request.method == "POST":
         username = (request.form.get("username") or "").strip()
         password = request.form.get("password") or ""
-        if username == ADMIN_USERNAME and hmac.compare_digest(password, ADMIN_PASSWORD):
+        if (
+            hmac.compare_digest(username.encode("utf-8"), expected_username.encode("utf-8"))
+            and hmac.compare_digest(password.encode("utf-8"), expected_password.encode("utf-8"))
+        ):
             session.clear()
             session["is_admin"] = True
             return redirect("/admin/dashboard")

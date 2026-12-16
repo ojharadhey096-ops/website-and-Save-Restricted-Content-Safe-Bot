@@ -253,11 +253,17 @@ def home():
           {% endif %}
         </div>
         <script>
+        const savedTheme = window.localStorage.getItem("studyhub-theme");
+        if (savedTheme === "light" || savedTheme === "dark") {
+          document.body.setAttribute("data-theme", savedTheme);
+          document.documentElement.style.colorScheme = savedTheme;
+        }
         function toggleTheme() {
           const body = document.body;
           const next = body.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
           body.setAttribute('data-theme', next);
           document.documentElement.style.colorScheme = next;
+          window.localStorage.setItem("studyhub-theme", next);
         }
         </script>
       </body>
@@ -307,6 +313,7 @@ def study_home():
           .hero input { border:1px solid #476078!important; background:#0c1a28!important; color:var(--text); }
           .hero input:focus-visible,.hero button:focus-visible,.topbar a:focus-visible,.list a:focus-visible { outline:2px solid var(--mint); outline-offset:3px; }
           .grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); margin-top:18px; }
+          .catalog-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr)); }
           .card { background:linear-gradient(155deg,#121d30,#0e1726); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 10px 24px #0002; }
           .card h3 { margin:0 0 12px; letter-spacing:-.02em; }
           .pill { display:inline-flex; align-items:center; background:#1b3652; color:#d5ecff; padding:6px 10px; border-radius:999px; font-size:.82rem; margin:4px 4px 0 0; border:1px solid #2e5374; }
@@ -314,15 +321,28 @@ def study_home():
           .list a { color:var(--text); text-decoration:none; display:block; padding:12px 2px; border-bottom:1px solid #24334b; }
           .list a:hover { color:var(--mint); }
           .list a:last-child { border-bottom:none; }
+          .list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); align-content:start; gap:12px; }
+          .list a.lesson { display:flex; flex-direction:column; overflow:hidden; min-width:0; padding:0; border:1px solid var(--line); border-radius:14px; background:#0d1726; transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease; }
+          .list a.lesson:hover { border-color:var(--mint); color:var(--text); }
+          .list a.lesson:hover { transform:translateY(-3px); box-shadow:0 14px 28px #0004; }
+          .lesson-thumb { position:relative; overflow:hidden; display:grid; place-items:center; width:100%; aspect-ratio:16/9; background:linear-gradient(135deg,#164e63,#1e3a8a 55%,#6d28d9); color:#e0f2fe; font-size:1.3rem; font-weight:800; }
+          .lesson-thumb img { width:100%; height:100%; object-fit:cover; }
+          .lesson-play { position:absolute; right:8px; bottom:8px; display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:#07111dcc; color:white; font-size:.8rem; }
+          .lesson-copy { display:flex; flex:1; flex-direction:column; min-width:0; padding:12px; }
+          .lesson-title { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.35; }
+          .lesson-meta { margin-top:5px; }
+          .lesson-cta { margin-top:auto; padding-top:12px; color:var(--mint); font-size:.86rem; font-weight:700; }
           .stat { font-size:1.2rem; font-weight:bold; }
           .muted { color:var(--muted); font-size:.92rem; }
           body[data-theme="light"] { color-scheme:light; background:#f2f6fb; color:#122035; }
           body[data-theme="light"] .card,body[data-theme="light"] .hero { background:#fff; color:#122035; border-color:#d5e0ed; }
+          body[data-theme="light"] .list a.lesson { background:#f8fafc; border-color:#d5e0ed; }
+          body[data-theme="light"] .list a.lesson:hover { color:#122035; border-color:#0f766e; }
           body[data-theme="light"] .muted { color:#52647c; }
           body[data-theme="light"] .topbar { background:#ffffffed; border-color:#d5e0ed; }
           body[data-theme="light"] .topbar a,body[data-theme="light"] .list a { color:#122035; }
           body[data-theme="light"] .hero p { color:#465b74; }
-          @media(max-width:600px) { .wrap{padding:16px 12px 36px}.topbar{top:6px;margin:6px 8px 14px;padding:10px 12px}.topbar a{margin-right:8px}.hero{border-radius:18px} }
+          @media(max-width:600px) { .wrap{padding:16px 12px 36px}.topbar{top:6px;margin:6px 8px 14px;padding:10px 12px}.topbar a{margin-right:8px}.hero{border-radius:18px}.catalog-grid{grid-template-columns:1fr} }
         </style>
       </head>
       <body>
@@ -377,15 +397,21 @@ def study_home():
               {% endfor %}
             </div>
           </div>
-          <div class="grid" style="margin-top:16px;">
+          <div class="grid catalog-grid" style="margin-top:16px;">
             <div class="card">
-              <h3>🎬 वीडियो</h3>
+              <h3>🎬 वीडियो · {{ videos|length }}</h3>
               <div class="list">
                 {% for item in videos %}
-                  <a href="{{ item.watch_url }}">
-                    <strong>{{ item.title }}</strong>
-                    <div class="muted">{{ item.subject }} · {{ item.folder or 'General' }}</div>
-                    <div class="muted">▶ अभी देखें</div>
+                  <a class="lesson" href="{{ item.watch_url }}">
+                    <div class="lesson-thumb">
+                      {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" decoding="async" />{% else %}<span>{{ (item.subject or 'पढ़ाई')[:2] }}</span>{% endif %}
+                      <span class="lesson-play" aria-hidden="true">▶</span>
+                    </div>
+                    <div class="lesson-copy">
+                      <strong class="lesson-title">{{ item.title }}</strong>
+                      <div class="muted lesson-meta">{{ item.subject }} · {{ item.folder or 'General' }} · {{ item.category }}</div>
+                      <div class="lesson-cta">▶ अभी देखें</div>
+                    </div>
                   </a>
                 {% endfor %}
               </div>
@@ -394,9 +420,16 @@ def study_home():
               <h3>⭐ खास वीडियो</h3>
               <div class="list">
                 {% for item in featured %}
-                  <a href="{{ item.watch_url }}">
-                    <strong>{{ item.title }}</strong>
-                    <div class="muted">⭐ चुना हुआ · {{ item.subject }}</div>
+                  <a class="lesson" href="{{ item.watch_url }}">
+                    <div class="lesson-thumb">
+                      {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" decoding="async" />{% else %}<span>{{ (item.subject or 'पढ़ाई')[:2] }}</span>{% endif %}
+                      <span class="lesson-play" aria-hidden="true">▶</span>
+                    </div>
+                    <div class="lesson-copy">
+                      <strong class="lesson-title">{{ item.title }}</strong>
+                      <div class="muted lesson-meta">⭐ चुना हुआ · {{ item.subject }} · {{ item.category }}</div>
+                      <div class="lesson-cta">▶ अभी देखें</div>
+                    </div>
                   </a>
                 {% endfor %}
               </div>
@@ -405,9 +438,16 @@ def study_home():
               <h3>🕒 नए वीडियो</h3>
               <div class="list">
                 {% for item in latest %}
-                  <a href="{{ item.watch_url }}">
-                    <strong>{{ item.title }}</strong>
-                    <div class="muted">🕒 {{ item.date or item.timestamp }}</div>
+                  <a class="lesson" href="{{ item.watch_url }}">
+                    <div class="lesson-thumb">
+                      {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" decoding="async" />{% else %}<span>{{ (item.subject or 'पढ़ाई')[:2] }}</span>{% endif %}
+                      <span class="lesson-play" aria-hidden="true">▶</span>
+                    </div>
+                    <div class="lesson-copy">
+                      <strong class="lesson-title">{{ item.title }}</strong>
+                      <div class="muted lesson-meta">🕒 {{ item.date or item.timestamp }} · {{ item.subject }}</div>
+                      <div class="lesson-cta">▶ अभी देखें</div>
+                    </div>
                   </a>
                 {% endfor %}
               </div>
@@ -416,9 +456,16 @@ def study_home():
               <h3>🔥 लोकप्रिय वीडियो</h3>
               <div class="list">
                 {% for item in trending %}
-                  <a href="{{ item.watch_url }}">
-                    <strong>{{ item.title }}</strong>
-                    <div class="muted">🔥 {{ item.views }} बार देखा गया</div>
+                  <a class="lesson" href="{{ item.watch_url }}">
+                    <div class="lesson-thumb">
+                      {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" decoding="async" />{% else %}<span>{{ (item.subject or 'पढ़ाई')[:2] }}</span>{% endif %}
+                      <span class="lesson-play" aria-hidden="true">▶</span>
+                    </div>
+                    <div class="lesson-copy">
+                      <strong class="lesson-title">{{ item.title }}</strong>
+                      <div class="muted lesson-meta">🔥 {{ item.views }} बार देखा गया · {{ item.subject }}</div>
+                      <div class="lesson-cta">▶ अभी देखें</div>
+                    </div>
                   </a>
                 {% endfor %}
               </div>
@@ -426,11 +473,17 @@ def study_home():
           </div>
         </div>
         <script>
+        const savedTheme = window.localStorage.getItem("studyhub-theme");
+        if (savedTheme === "light" || savedTheme === "dark") {
+          document.body.setAttribute("data-theme", savedTheme);
+          document.documentElement.style.colorScheme = savedTheme;
+        }
         function toggleTheme() {
           const body = document.body;
           const next = body.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
           body.setAttribute('data-theme', next);
           document.documentElement.style.colorScheme = next;
+          window.localStorage.setItem("studyhub-theme", next);
         }
         </script>
       </body>
