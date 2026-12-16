@@ -35,8 +35,6 @@ from safe_repo.core.func import parse_telegram_link, set_progress_sticker_file_i
 from safe_repo.core.mongo import db
 from pyrogram.errors import FloodWait, SessionRevoked, AuthKeyDuplicated, AuthKeyUnregistered, MessageIdInvalid
 from safe_repo.core import script
-from safe_repo.core.media_links import get_public_base_url
-from safe_repo.web.study import build_public_study_url, load_catalog_entries
 from safe_repo.core.workers import get_worker_manager, register_handler
 import logging
 import re
@@ -377,43 +375,6 @@ async def manage_destinations(_, message):
         await message.reply_text(
             "⚠️ Couldn't access that destination. Confirm the username/chat ID and add the bot with posting permission."
         )
-
-
-@app.on_message(filters.command("study") & filters.private)
-async def study_search_command(_, message):
-    command = getattr(message, "command", []) or []
-    if len(command) < 3 or command[1].lower() not in {"search", "folder"}:
-        await message.reply_text(
-            "Use `/study search <words>` or `/study folder <folder_name>`."
-        )
-        return
-
-    mode = command[1].lower()
-    value = " ".join(command[2:]).strip()
-    videos = load_catalog_entries()
-    if mode == "search":
-        matching = [
-            video for video in videos
-            if value.casefold() in " ".join(
-                str(video.get(key) or "")
-                for key in ("title", "subject", "description", "category")
-            ).casefold()
-        ]
-        url = build_public_study_url(get_public_base_url(), q=value)
-    else:
-        matching = [
-            video for video in videos
-            if str(video.get("folder") or "General").casefold() == value.casefold()
-        ]
-        url = build_public_study_url(get_public_base_url(), folder=value)
-
-    lines = [f"📚 Found **{len(matching)}** matching item(s).", f"🌐 [Open on study site]({url})"]
-    for video in matching[:5]:
-        title = str(video.get("title") or "Untitled")
-        player_url = str(video.get("player_url") or "")
-        if player_url:
-            lines.append(f"• [{title}]({player_url})")
-    await message.reply_text("\n".join(lines), disable_web_page_preview=True)
 
 
 @app.on_message(filters.command("thumbpreview") & filters.private)
