@@ -84,7 +84,7 @@ def home():
         <style>
           :root { color-scheme: dark; --ambient-hue:225; --ambient-hue-alt:15; }
           body { position:relative; isolation:isolate; margin:0; font-family:Inter, "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif; background:linear-gradient(135deg,#07101f,#0b1730 55%,#102342); color:#f8fafc; }
-          body::before { content:""; position:fixed; z-index:-1; inset:-18%; pointer-events:none; background:radial-gradient(circle at 22% 28%,hsla(var(--ambient-hue),88%,58%,.5),transparent 30%),radial-gradient(circle at 78% 72%,hsla(var(--ambient-hue-alt),88%,55%,.42),transparent 32%); filter:blur(78px); opacity:.58; }
+          body::before { content:""; position:fixed; z-index:-1; inset:-18%; pointer-events:none; background:radial-gradient(circle at 22% 28%,hsla(var(--ambient-hue),66%,62%,.32),transparent 30%),radial-gradient(circle at 78% 72%,hsla(var(--ambient-hue-alt),64%,64%,.25),transparent 32%); filter:blur(92px); opacity:.48; }
           .wrap { position:relative; z-index:1; max-width: 1280px; margin:0 auto; padding:24px; }
           .topbar { position:sticky; top:0; z-index:20; display:flex; justify-content:space-between; align-items:center; padding:12px 16px; margin:0 auto 16px; max-width:1280px; border-radius:999px; background:rgba(2,6,23,0.75); border:1px solid rgba(148,163,184,0.25); backdrop-filter:blur(12px); }
           .topbar a { color:white; text-decoration:none; margin-right:12px; font-weight:600; }
@@ -146,9 +146,10 @@ def home():
           body[data-theme="light"] .admin-dialog-close { color:#122035; background:#e8eef8; }
         </style>
         <script>
-          const ambientHue = Math.floor(Math.random() * 360);
-          document.documentElement.style.setProperty("--ambient-hue", ambientHue);
-          document.documentElement.style.setProperty("--ambient-hue-alt", (ambientHue + 145) % 360);
+          const ambientPalettes = [[210, 4], [198, 350], [222, 12], [190, 342]];
+          const ambientPalette = ambientPalettes[Math.floor(Math.random() * ambientPalettes.length)];
+          document.documentElement.style.setProperty("--ambient-hue", ambientPalette[0]);
+          document.documentElement.style.setProperty("--ambient-hue-alt", ambientPalette[1]);
         </script>
       </head>
       <body>
@@ -330,7 +331,7 @@ def study_home():
           :root { color-scheme:dark; --bg:#081326; --panel:#101d33; --line:#243d61; --text:#edf4ff; --muted:#9fb0c8; --blue:#2563eb; --blue-light:#60a5fa; --ambient-hue:225; --ambient-hue-alt:15; }
           * { box-sizing:border-box; }
           body { position:relative; isolation:isolate; margin:0; font-family:Inter,"Noto Sans Devanagari","Nirmala UI",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; background:radial-gradient(ellipse at 50% -18%,#17427b 0,var(--bg) 58%); color:var(--text); min-height:100vh; }
-          body::before { content:""; position:fixed; z-index:-1; inset:-18%; pointer-events:none; background:radial-gradient(circle at 22% 28%,hsla(var(--ambient-hue),88%,58%,.5),transparent 30%),radial-gradient(circle at 78% 72%,hsla(var(--ambient-hue-alt),88%,55%,.42),transparent 32%); filter:blur(78px); opacity:.58; }
+          body::before { content:""; position:fixed; z-index:-1; inset:-18%; pointer-events:none; background:radial-gradient(circle at 22% 28%,hsla(var(--ambient-hue),66%,62%,.32),transparent 30%),radial-gradient(circle at 78% 72%,hsla(var(--ambient-hue-alt),64%,64%,.25),transparent 32%); filter:blur(92px); opacity:.48; }
           a { color:var(--blue); }
           .wrap { position:relative; z-index:1; max-width:1320px; margin:0 auto; padding:26px 22px 56px; }
           .topbar { position:sticky; top:10px; z-index:20; display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 18px; margin:10px auto 16px; max-width:1320px; border-radius:16px; background:rgba(8,19,38,.94); border:1px solid var(--line); box-shadow:0 12px 34px #0003; }
@@ -399,9 +400,10 @@ def study_home():
           @media(max-width:600px) { .wrap{padding:16px 12px 36px}.topbar{top:6px;margin:6px 8px 14px;padding:10px 12px}.topbar .right{gap:8px}.hero{border-radius:18px}.folder-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))} }
         </style>
         <script>
-          const ambientHue = Math.floor(Math.random() * 360);
-          document.documentElement.style.setProperty("--ambient-hue", ambientHue);
-          document.documentElement.style.setProperty("--ambient-hue-alt", (ambientHue + 145) % 360);
+          const ambientPalettes = [[210, 4], [198, 350], [222, 12], [190, 342]];
+          const ambientPalette = ambientPalettes[Math.floor(Math.random() * ambientPalettes.length)];
+          document.documentElement.style.setProperty("--ambient-hue", ambientPalette[0]);
+          document.documentElement.style.setProperty("--ambient-hue-alt", ambientPalette[1]);
         </script>
       </head>
       <body>

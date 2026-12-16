@@ -70,15 +70,16 @@ def test_homepage_uses_hindi_labels_and_responsive_devanagari_font():
 
     assert response.status_code == 200
     page = response.get_data(as_text=True)
-    assert '<html lang="Eng">' in page
+    assert '<html lang="hi">' in page
     assert "आपकी डिजिटल पाठशाला" in page
     assert "🔎 खोजें" in page
     assert "showModal()" in page
     assert '<dialog id="admin-login-dialog"' in page
     assert 'action="/admin/login" method="post"' in page
     assert 'name="username"' in page and 'name="password"' in page
-    assert "Math.random() * 360" in page
-    assert "filter:blur(78px)" in page
+    assert "Math.random() * ambientPalettes.length" in page
+    assert "hsla(var(--ambient-hue)" in page
+    assert "filter:blur(92px)" in page
 
     study_page = client.get("/study")
     assert study_page.status_code == 200
@@ -86,8 +87,9 @@ def test_homepage_uses_hindi_labels_and_responsive_devanagari_font():
     assert "आपकी अध्ययन सामग्री" in study_html
     assert "showModal()" in study_html
     assert '<dialog id="admin-login-dialog"' in study_html
-    assert "Math.random() * 360" in study_html
-    assert "filter:blur(78px)" in study_html
+    assert "Math.random() * ambientPalettes.length" in study_html
+    assert "hsla(var(--ambient-hue)" in study_html
+    assert "filter:blur(92px)" in study_html
 
 
 def test_study_page_shows_thumbnail_cards_and_fallbacks(monkeypatch):
