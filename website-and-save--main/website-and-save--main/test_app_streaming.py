@@ -217,6 +217,29 @@ def test_1080p_quality_endpoint_serves_variant(monkeypatch, tmp_path):
     assert response.mimetype == "video/mp4"
 
 
+def test_study_watch_page_registers_mobile_media_seek_controls(monkeypatch):
+    token = "c" * 32
+    video = {
+        "token": token,
+        "source": "stream",
+        "title": "Study lesson",
+        "subject": "Science",
+        "category": "Class 10",
+        "description": "A study video",
+        "stream_url": f"/stream/{token}",
+        "player_url": f"/player/{token}",
+    }
+    monkeypatch.setattr(app_module, "load_catalog_entries", lambda: [video])
+
+    response = app.test_client().get(f"/study/watch/{token}")
+
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    assert "setStudyMediaAction('seekbackward', () => seekStudyVideo(-10))" in page
+    assert "setStudyMediaAction('seekforward', () => seekStudyVideo(10))" in page
+    assert "setPositionState" in page
+
+
 def test_youtube_study_watch_page_embeds_original_youtube_video(monkeypatch):
     video = {
         "token": "yt-abcdefghijk",

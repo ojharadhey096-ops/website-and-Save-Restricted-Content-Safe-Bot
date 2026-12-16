@@ -672,6 +672,50 @@ def study_watch_page(token):
           function copyLink() {
             navigator.clipboard.writeText(window.location.href).then(() => alert('Link copied'));
           }
+          {% if video.source != 'youtube' and video.source != 'telegram' %}
+          const studyVideo = document.querySelector('.player video');
+          if (studyVideo && 'mediaSession' in navigator) {
+            try {
+              navigator.mediaSession.metadata = new MediaMetadata({
+                title: {{ video.title|tojson }},
+                artist: {{ video.subject|tojson }},
+                album: 'Study Library'
+              });
+            } catch {}
+            const seekStudyVideo = offset => {
+              if (studyVideo.readyState < 1) return;
+              const end = Number.isFinite(studyVideo.duration) ? studyVideo.duration : Infinity;
+              studyVideo.currentTime = Math.max(0, Math.min(end, studyVideo.currentTime + offset));
+            };
+            const setStudyMediaAction = (action, handler) => {
+              try { navigator.mediaSession.setActionHandler(action, handler); } catch {}
+            };
+            setStudyMediaAction('seekbackward', () => seekStudyVideo(-10));
+            setStudyMediaAction('seekforward', () => seekStudyVideo(10));
+            setStudyMediaAction('seekto', details => {
+              if (Number.isFinite(details.seekTime)) {
+                studyVideo.currentTime = Math.max(0, Math.min(studyVideo.duration || Infinity, details.seekTime));
+              }
+            });
+            const updateStudyPosition = () => {
+              if (!navigator.mediaSession.setPositionState ||
+                  !Number.isFinite(studyVideo.duration) || studyVideo.duration <= 0) return;
+              try {
+                navigator.mediaSession.setPositionState({
+                  duration: studyVideo.duration,
+                  playbackRate: studyVideo.playbackRate,
+                  position: Math.min(studyVideo.currentTime, studyVideo.duration)
+                });
+              } catch {}
+            };
+            studyVideo.addEventListener('timeupdate', updateStudyPosition);
+            studyVideo.addEventListener('durationchange', updateStudyPosition);
+            studyVideo.addEventListener('seeked', updateStudyPosition);
+            studyVideo.addEventListener('ratechange', updateStudyPosition);
+            studyVideo.addEventListener('play', () => { navigator.mediaSession.playbackState = 'playing'; });
+            studyVideo.addEventListener('pause', () => { navigator.mediaSession.playbackState = 'paused'; });
+          }
+          {% endif %}
         </script>
       </body>
     </html>
