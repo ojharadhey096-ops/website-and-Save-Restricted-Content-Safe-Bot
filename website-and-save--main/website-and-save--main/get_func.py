@@ -214,34 +214,47 @@ async def get_msg(
                     if isinstance(forwarded, list):
                         forwarded = forwarded[0] if forwarded else None
                     if forwarded:
-                        try:
-                            file = await get_worker_manager().run_download(
-                                lambda: asyncio.wait_for(
-                                    userbot.download_media(
-                                        msg,
-                                        progress=progress_bar,
-                                        progress_args=(
-                                            "📥 Downloading media for website link...",
-                                            edit,
-                                            time.time(),
-                                            "",
-                                            msg_link,
-                                            new_progress_session(),
+                        if not is_batch:
+                            try:
+                                file = await get_worker_manager().run_download(
+                                    lambda: asyncio.wait_for(
+                                        userbot.download_media(
+                                            msg,
+                                            progress=progress_bar,
+                                            progress_args=(
+                                                "📥 Downloading media for website link...",
+                                                edit,
+                                                time.time(),
+                                                "",
+                                                msg_link,
+                                                new_progress_session(),
+                                            ),
                                         ),
-                                    ),
-                                    timeout=3600,
+                                        timeout=3600,
+                                    )
                                 )
-                            )
-                            if file:
-                                if destination_folder:
-                                    await trigger_stream_link_notifications(
-                                        sender, forwarded, file, destination_folder
-                                    )
+                                if file:
+                                    if destination_folder:
+                                        await trigger_stream_link_notifications(
+                                            sender, forwarded, file, destination_folder
+                                        )
+                                    else:
+                                        await trigger_stream_link_notifications(
+                                            sender, forwarded, file
+                                        )
                                 else:
-                                    await trigger_stream_link_notifications(
-                                        sender, forwarded, file
-                                    )
-                            else:
+                                    if destination_folder:
+                                        await trigger_stream_link_notifications(
+                                            sender, forwarded, None, destination_folder
+                                        )
+                                    else:
+                                        await trigger_stream_link_notifications(
+                                            sender, forwarded, None
+                                        )
+                            except Exception as link_error:
+                                logger.exception(
+                                    "Forwarded media link generation failed: %s", link_error
+                                )
                                 if destination_folder:
                                     await trigger_stream_link_notifications(
                                         sender, forwarded, None, destination_folder
@@ -250,18 +263,6 @@ async def get_msg(
                                     await trigger_stream_link_notifications(
                                         sender, forwarded, None
                                     )
-                        except Exception as link_error:
-                            logger.exception(
-                                "Forwarded media link generation failed: %s", link_error
-                            )
-                            if destination_folder:
-                                await trigger_stream_link_notifications(
-                                    sender, forwarded, None, destination_folder
-                                )
-                            else:
-                                await trigger_stream_link_notifications(
-                                    sender, forwarded, None
-                                )
                         try:
                             await userbot.send_message(
                                 target_chat_id,
@@ -431,12 +432,13 @@ async def get_msg(
                         await safe_repo.copy(CLONE_LOG_CHANNEL)
                     except Exception as e:
                         logger.error(f"Failed to copy to CLONE_LOG_CHANNEL: {e}")
-                    if destination_folder:
-                        await trigger_stream_link_notifications(
-                            sender, safe_repo, file, destination_folder
-                        )
-                    else:
-                        await trigger_stream_link_notifications(sender, safe_repo, file)
+                    if not is_batch:
+                        if destination_folder:
+                            await trigger_stream_link_notifications(
+                                sender, safe_repo, file, destination_folder
+                            )
+                        else:
+                            await trigger_stream_link_notifications(sender, safe_repo, file)
                     
                     # Log clone operation
                     asyncio.create_task(log_clone_operation(app, msg, "PHOTO CLONE", sender, file, final_caption))
@@ -539,12 +541,13 @@ async def get_msg(
                         await safe_repo.copy(CLONE_LOG_CHANNEL)
                     except Exception as e:
                         logger.error(f"Failed to copy to CLONE_LOG_CHANNEL: {e}")
-                    if destination_folder:
-                        await trigger_stream_link_notifications(
-                            sender, safe_repo, file, destination_folder
-                        )
-                    else:
-                        await trigger_stream_link_notifications(sender, safe_repo, file)
+                    if not is_batch:
+                        if destination_folder:
+                            await trigger_stream_link_notifications(
+                                sender, safe_repo, file, destination_folder
+                            )
+                        else:
+                            await trigger_stream_link_notifications(sender, safe_repo, file)
 
                     # Log clone operation
                     asyncio.create_task(log_clone_operation(app, msg, "DOCUMENT CLONE", sender, file, caption))
@@ -625,12 +628,13 @@ async def get_msg(
                         await safe_repo.copy(CLONE_LOG_CHANNEL)
                     except Exception as e:
                         logger.error(f"Failed to copy to CLONE_LOG_CHANNEL: {e}")
-                    if destination_folder:
-                        await trigger_stream_link_notifications(
-                            sender, safe_repo, file, destination_folder
-                        )
-                    else:
-                        await trigger_stream_link_notifications(sender, safe_repo, file)
+                    if not is_batch:
+                        if destination_folder:
+                            await trigger_stream_link_notifications(
+                                sender, safe_repo, file, destination_folder
+                            )
+                        else:
+                            await trigger_stream_link_notifications(sender, safe_repo, file)
 
                     # Log clone operation
                     asyncio.create_task(log_clone_operation(app, msg, "VIDEO CLONE", sender, file, caption))
@@ -690,12 +694,13 @@ async def get_msg(
                         await safe_repo.copy(CLONE_LOG_CHANNEL)
                     except Exception as e:
                         logger.error(f"Failed to copy to CLONE_LOG_CHANNEL: {e}")
-                    if destination_folder:
-                        await trigger_stream_link_notifications(
-                            sender, safe_repo, file, destination_folder
-                        )
-                    else:
-                        await trigger_stream_link_notifications(sender, safe_repo, file)
+                    if not is_batch:
+                        if destination_folder:
+                            await trigger_stream_link_notifications(
+                                sender, safe_repo, file, destination_folder
+                            )
+                        else:
+                            await trigger_stream_link_notifications(sender, safe_repo, file)
 
                     # Log clone operation
                     asyncio.create_task(log_clone_operation(app, msg, "MEDIA CLONE", sender, file, caption))
@@ -889,7 +894,7 @@ async def copy_message_with_chat_id(
             except Exception as e:
                 logger.error(f"Failed to copy to CLONE_LOG_CHANNEL: {e}")
 
-            if msg.media:
+            if msg.media and not is_batch:
                 await share_stream_link(sender, result)
 
         if msg.pinned_message:

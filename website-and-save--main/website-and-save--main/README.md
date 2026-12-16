@@ -27,7 +27,8 @@ The bot owner can use `/yt <YouTube video link>` or send a YouTube video URL dir
 bot in a private chat to add it to the website's **YouTube** folder and get a website player
 URL. The page embeds the original YouTube player: playback still uses YouTube, and the bot does
 not download or re-upload the video. YouTube playback speeds depend on the official player;
-site-hosted videos in the website player support speeds up to 4×. To search by keywords, set a
+site-hosted videos in the website player support speeds up to 4×, 10-second skip controls, and
+mobile media-session seek controls where the browser supports them. To search by keywords, set a
 YouTube Data API v3 key in the `YOUTUBE_API_KEY` deployment environment variable.
 Direct media links use the website cache up to `MAX_STREAM_FILE_SIZE_MB` (default 5000 MB);
 configure `PUBLIC_BASE_URL` for the public player address. If downloading or caching fails, the
@@ -64,11 +65,10 @@ completion/checkpoint is persisted can cause that one item to be retried.
 
 For `/batch`, `YES` asks for a destination and verifies that the bot is an admin in a
 group/supergroup or has channel posting permission, then asks for confirmation. Cloned media is
-sent to that destination; website-link notifications are sent to the requesting user, not the
-selected destination. `NO` uses the user's saved destination, then `DEFAULT_DESTINATION_ID` if
-set; otherwise it preserves the prior behavior and uses the user's private chat if no destination
-was saved. Set `DEFAULT_DESTINATION_ID` to a supergroup ID to make that the deployment-wide
-default.
+sent to that destination; batch processing does not generate website-player links. `NO` uses the
+user's saved destination, then `DEFAULT_DESTINATION_ID` if set; otherwise it preserves the prior
+behavior and uses the user's private chat if no destination was saved. Set `DEFAULT_DESTINATION_ID`
+to a supergroup ID to make that the deployment-wide default.
 For forum supergroups, the bot lists available topics and asks which one to use when the supplied
 link does not identify a topic; a topic ID/link is routed to that topic and is also used as the
 website library folder. Reply `main` to explicitly choose the General chat. The bot needs access

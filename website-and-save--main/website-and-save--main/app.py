@@ -921,6 +921,8 @@ def player_page(token):
               const video = document.getElementById('video');
               const streamUrl = {{ stream_url|tojson }};
               const playerUrl = {{ player_url|tojson }};
+              const mediaTitle = {{ title|tojson }};
+              const mediaSubject = {{ subject|tojson }};
               const qualityUrls = {{ quality_urls|tojson }};
               const qualitySelect = document.getElementById('quality');
               const speedSelect = document.getElementById('speed');
@@ -941,6 +943,42 @@ def player_page(token):
                 if (!Number.isFinite(seconds)) return '0:00';
                 const total = Math.floor(seconds);
                 return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+              }
+              function seekBy(offset) {
+                if (video.readyState < 1) return;
+                const end = Number.isFinite(video.duration) ? video.duration : Infinity;
+                video.currentTime = Math.max(0, Math.min(end, video.currentTime + offset));
+                status.textContent = offset < 0 ? 'Rewound 10 seconds.' : 'Skipped forward 10 seconds.';
+              }
+              function updateMediaSessionPosition() {
+                if (!navigator.mediaSession || !navigator.mediaSession.setPositionState ||
+                    !Number.isFinite(video.duration) || video.duration <= 0) return;
+                try {
+                  navigator.mediaSession.setPositionState({
+                    duration: video.duration,
+                    playbackRate: video.playbackRate,
+                    position: Math.min(video.currentTime, video.duration)
+                  });
+                } catch {}
+              }
+              function setMediaAction(action, handler) {
+                try { navigator.mediaSession.setActionHandler(action, handler); } catch {}
+              }
+              if ('mediaSession' in navigator) {
+                try {
+                  navigator.mediaSession.metadata = new MediaMetadata({
+                    title: mediaTitle,
+                    artist: mediaSubject,
+                    album: 'LinkByRK Player'
+                  });
+                } catch {}
+                setMediaAction('seekbackward', () => seekBy(-10));
+                setMediaAction('seekforward', () => seekBy(10));
+                setMediaAction('seekto', details => {
+                  if (Number.isFinite(details.seekTime)) {
+                    video.currentTime = Math.max(0, Math.min(video.duration || Infinity, details.seekTime));
+                  }
+                });
               }
               function setQuality(value) {
                 selectedQuality = value;
@@ -965,14 +1003,24 @@ def player_page(token):
                 document.getElementById('current').textContent = formatTime(video.currentTime);
               });
               video.addEventListener('durationchange', () => { document.getElementById('duration').textContent = formatTime(video.duration); });
-              video.addEventListener('play', () => { document.getElementById('play').textContent = 'Pause'; });
-              video.addEventListener('pause', () => { document.getElementById('play').textContent = 'Play'; });
+              video.addEventListener('timeupdate', updateMediaSessionPosition);
+              video.addEventListener('durationchange', updateMediaSessionPosition);
+              video.addEventListener('seeked', updateMediaSessionPosition);
+              video.addEventListener('ratechange', updateMediaSessionPosition);
+              video.addEventListener('play', () => {
+                document.getElementById('play').textContent = 'Pause';
+                if (navigator.mediaSession) navigator.mediaSession.playbackState = 'playing';
+              });
+              video.addEventListener('pause', () => {
+                document.getElementById('play').textContent = 'Play';
+                if (navigator.mediaSession) navigator.mediaSession.playbackState = 'paused';
+              });
               video.addEventListener('error', () => { status.textContent = 'Playback failed. Try Original quality or open the direct stream in VLC/MX Player.'; });
               seek.addEventListener('input', () => { seeking = true; document.getElementById('current').textContent = formatTime(Number(seek.value) / 1000 * video.duration); });
               seek.addEventListener('change', () => { if (Number.isFinite(video.duration)) video.currentTime = Number(seek.value) / 1000 * video.duration; seeking = false; });
               document.getElementById('play').addEventListener('click', () => video.paused ? video.play().catch(() => {}) : video.pause());
-              document.getElementById('back').addEventListener('click', () => { video.currentTime = Math.max(0, video.currentTime - 10); });
-              document.getElementById('forward').addEventListener('click', () => { video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10); });
+              document.getElementById('back').addEventListener('click', () => seekBy(-10));
+              document.getElementById('forward').addEventListener('click', () => seekBy(10));
               document.getElementById('volume').addEventListener('input', event => { video.volume = Number(event.target.value); video.muted = video.volume === 0; });
               video.addEventListener('volumechange', () => {
                 document.getElementById('volume').value = String(video.muted ? 0 : video.volume);
@@ -1007,8 +1055,8 @@ def player_page(token):
                 if (event.target.matches('input,select,textarea,button') || event.altKey || event.ctrlKey || event.metaKey) return;
                 const key = event.key.toLowerCase();
                 if (event.code === 'Space' || key === 'k') { event.preventDefault(); video.paused ? video.play().catch(() => {}) : video.pause(); }
-                else if (key === 'arrowleft' || key === 'j') video.currentTime = Math.max(0, video.currentTime - 10);
-                else if (key === 'arrowright' || key === 'l') video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10);
+                else if (key === 'arrowleft' || key === 'j') seekBy(-10);
+                else if (key === 'arrowright' || key === 'l') seekBy(10);
                 else if (key === 'arrowup') { event.preventDefault(); video.volume = Math.min(1, video.volume + 0.05); video.muted = false; }
                 else if (key === 'arrowdown') { event.preventDefault(); video.volume = Math.max(0, video.volume - 0.05); }
                 else if (key === 'm') video.muted = !video.muted;

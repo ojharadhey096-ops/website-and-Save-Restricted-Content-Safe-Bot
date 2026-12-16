@@ -474,6 +474,7 @@ def test_video_caption_url_does_not_enter_login_required_link_handler():
 def test_private_message_forward_uses_saved_output_destination(monkeypatch):
     forwarded_to = []
     link_notifications = []
+    downloaded_media = []
 
     class SourceMessage:
         media = True
@@ -498,6 +499,7 @@ def test_private_message_forward_uses_saved_output_destination(monkeypatch):
             pass
 
         async def download_media(self, message, **kwargs):
+            downloaded_media.append(message)
             return "/tmp/forwarded-media.mp4"
 
     class RequestMessage:
@@ -544,7 +546,8 @@ def test_private_message_forward_uses_saved_output_destination(monkeypatch):
     asyncio.run(run())
 
     assert forwarded_to == [-100987]
-    assert link_notifications == [(123, 99, "/tmp/forwarded-media.mp4")]
+    assert link_notifications == []
+    assert downloaded_media == []
 
 
 def test_public_message_copy_targets_selected_forum_topic(monkeypatch):
@@ -601,4 +604,20 @@ def test_public_message_copy_targets_selected_forum_topic(monkeypatch):
 
     assert copy_targets == [-100987]
     assert copy_options["reply_to_message_id"] == 55
+    assert stream_link_senders == []
+
+    async def run_single_copy():
+        await get_func.copy_message_with_chat_id(
+            Client(),
+            123,
+            "publicgroup",
+            10,
+            is_batch=False,
+            destination_chat_id=-100987,
+            destination_thread_id=55,
+        )
+        await asyncio.sleep(0)
+
+    asyncio.run(run_single_copy())
+
     assert stream_link_senders == [123]
