@@ -177,7 +177,14 @@ def test_admin_approves_pending_link_and_persists_folder_and_category(monkeypatc
     catalog_path.write_text(json.dumps([entry]), encoding="utf-8")
     media_path = tmp_path / "lesson.mp4"
     media_path.write_bytes(b"video")
+    storage_dir = tmp_path / "persistent"
+    uploads_dir = storage_dir / "uploads"
+    uploads_dir.mkdir(parents=True)
+    (uploads_dir / "large.mp4").write_bytes(b"x" * (900 * 1024))
     monkeypatch.setenv("STREAM_CATALOG_FILE", str(catalog_path))
+    monkeypatch.setenv("STREAM_DATA_DIR", str(storage_dir))
+    monkeypatch.setenv("STREAM_STORAGE_LIMIT_MB", "1")
+    monkeypatch.setenv("STREAM_STORAGE_WARNING_PERCENT", "80")
     monkeypatch.setattr(
         app_module,
         "get_stream_file",
@@ -200,6 +207,7 @@ def test_admin_approves_pending_link_and_persists_folder_and_category(monkeypatc
     dashboard = client.get("/admin/dashboard")
     dashboard_html = dashboard.get_data(as_text=True)
     assert "Pending lesson" in dashboard_html
+    assert "Warning: storage is nearly full" in dashboard_html
     csrf_token = re.search(
         r'name="csrf_token" value="([^"]+)"',
         dashboard_html,

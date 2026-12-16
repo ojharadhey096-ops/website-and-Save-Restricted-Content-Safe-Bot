@@ -12,8 +12,10 @@ from safe_repo.core.media_links import (
     save_stream_file,
     append_stream_link,
     find_stream_entry_by_content_hash,
+    get_stream_storage_status,
     is_public_base_url_configured,
     read_stream_entries,
+    StreamStorageLimitError,
 )
 
 
@@ -49,6 +51,43 @@ def test_save_stream_file_rejects_large_files(tmp_path):
     )
 
     assert result is None
+
+
+def test_save_stream_file_enforces_persistent_volume_limit(tmp_path, monkeypatch):
+    data_dir = tmp_path / "persistent"
+    uploads_dir = data_dir / "uploads"
+    uploads_dir.mkdir(parents=True)
+    (uploads_dir / "existing.mp4").write_bytes(b"x" * (1024 * 1024))
+    source = tmp_path / "new.mp4"
+    source.write_bytes(b"new")
+    monkeypatch.setenv("STREAM_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("STREAM_STORAGE_LIMIT_MB", "1")
+    monkeypatch.delenv("STREAM_CACHE_DIR", raising=False)
+
+    try:
+        save_stream_file(str(source))
+    except StreamStorageLimitError as error:
+        assert "Persistent storage limit reached" in str(error)
+    else:
+        raise AssertionError("Expected the configured persistent-storage limit to reject the file")
+
+
+def test_storage_status_reports_usage_and_warning(tmp_path, monkeypatch):
+    data_dir = tmp_path / "persistent"
+    uploads_dir = data_dir / "uploads"
+    uploads_dir.mkdir(parents=True)
+    (uploads_dir / "large.mp4").write_bytes(b"x" * (512 * 1024))
+    monkeypatch.setenv("STREAM_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("STREAM_STORAGE_LIMIT_MB", "1")
+    monkeypatch.setenv("STREAM_STORAGE_WARNING_PERCENT", "50")
+
+    status = get_stream_storage_status()
+
+    assert status["used_mb"] == 0.5
+    assert status["limit_mb"] == 1
+    assert status["usage_percent"] == 50
+    assert status["warning"] is True
+    assert status["uploads_dir"] == str(uploads_dir)
 
 
 def test_append_stream_link_stores_catalog_entry(tmp_path):
@@ -115,6 +154,9 @@ def test_stream_data_dir_migrates_existing_files_and_keeps_target_files(tmp_path
     )
     data_dir = tmp_path / "persistent"
     data_dir.mkdir()
+    existing_volume_cache = data_dir / "stream_cache"
+    existing_volume_cache.mkdir()
+    existing_volume_cache.joinpath("already_on_volume.mp4").write_bytes(b"existing volume media")
     catalog_target = data_dir / "stream_catalog.json"
     catalog_target.write_text('[{"token":"new"}]', encoding="utf-8")
     monkeypatch.setenv("STREAM_DATA_DIR", str(data_dir))
@@ -129,8 +171,13 @@ def test_stream_data_dir_migrates_existing_files_and_keeps_target_files(tmp_path
     assert Path(media_links.get_catalog_path()).read_text(encoding="utf-8") == '[{"token":"old"}]'
     assert legacy_repo.joinpath("stream_catalog.json").exists()
     assert Path(media_links.get_archive_path()).read_text(encoding="utf-8") == "legacy links"
-    assert media_links._get_cache_dir() == str(data_dir / "stream_cache")
-    assert (data_dir / "stream_cache" / "old_video.mp4").read_bytes() == b"old media"
+    assert media_links._get_cache_dir() == str(data_dir / "uploads")
+    assert (data_dir / "uploads" / "old_video.mp4").read_bytes() == b"old media"
+    assert (data_dir / "uploads" / "already_on_volume.mp4").read_bytes() == b"existing volume media"
+    assert (data_dir / "stream_cache" / "already_on_volume.mp4").read_bytes() == b"existing volume media"
+    assert (data_dir / "uploads" / "already_on_volume.mp4").stat().st_ino == (
+        data_dir / "stream_cache" / "already_on_volume.mp4"
+    ).stat().st_ino
 
 
 def test_find_stream_entry_by_content_hash(tmp_path):

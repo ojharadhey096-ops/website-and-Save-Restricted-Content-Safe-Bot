@@ -5,7 +5,11 @@ from typing import Any, Dict, List, Optional
 
 from flask import abort, redirect, render_template_string, request, session
 
-from media_links import read_stream_entries, update_stream_entries
+from media_links import (
+    get_stream_storage_status,
+    read_stream_entries,
+    update_stream_entries,
+)
 from study import load_catalog_entries
 
 ADMIN_USERNAME = os.environ.get("STUDY_ADMIN_USERNAME", "admin")
@@ -101,6 +105,7 @@ def admin_dashboard_view():
         categories=categories,
         csrf_token=_csrf_token(),
         pending_count=sum(entry["status"] == "pending" for entry in entries),
+        storage=get_stream_storage_status(),
     )
 
 
@@ -123,11 +128,20 @@ _DASHBOARD_TEMPLATE = """
   .danger{background:#612d3a;color:#ffe5ea}.buttons .secondary{background:#25344b;color:#eaf1ff}
   .delete-form{margin-top:10px}.delete-form button{width:auto}
   .empty{padding:30px;text-align:center;border:1px dashed #304463;border-radius:16px;color:#9eafca}
+  .storage{margin:0 0 18px;padding:14px 16px;border:1px solid #304463;border-radius:12px;background:#101a2b}
+  .storage.warning{border-color:#9c7131;background:#332714;color:#ffe0a2}.storage-bar{height:8px;margin-top:8px;
+  overflow:hidden;border-radius:99px;background:#26344b}.storage-bar span{display:block;height:100%;background:#79dfbd}
+  .storage.warning .storage-bar span{background:#ffbf59}
   @media(max-width:600px){.shell{padding:18px 12px 42px}.entry{padding:14px}}
 </style>
 <main class="shell">
   <header><div><h1>Review queue</h1><div class="muted">Manage generated links before they reach the public library.</div></div><a href="/admin/logout">Sign out</a></header>
   <div class="count"><span class="badge pending">{{ pending_count }} pending</span><span class="muted"> · {{ entries|length }} total links</span></div>
+  <section class="storage{% if storage.warning %} warning{% endif %}" aria-label="Persistent storage usage">
+    <strong>Storage: {{ storage.used_mb }} MB / {{ storage.limit_mb }} MB ({{ storage.usage_percent }}%)</strong>
+    {% if storage.warning %}<div role="alert">Warning: storage is nearly full. Remove unused media or increase the configured storage limit.</div>{% endif %}
+    <div class="storage-bar" aria-hidden="true"><span style="width:{{ [storage.usage_percent, 100]|min }}%"></span></div>
+  </section>
   {% if entries %}
     {% for entry in entries %}
       <article class="entry">

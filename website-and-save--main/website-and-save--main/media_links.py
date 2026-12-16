@@ -13,6 +13,14 @@ from urllib.parse import urlparse
 
 _STREAM_CACHE_DIR = None
 _CATALOG_WRITE_LOCK = threading.Lock()
+_STORAGE_WRITE_LOCK = threading.Lock()
+_CACHE_MIGRATIONS = set()
+DEFAULT_STREAM_STORAGE_LIMIT_MB = 500
+DEFAULT_STREAM_STORAGE_WARNING_PERCENT = 80
+
+
+class StreamStorageLimitError(ValueError):
+    """Raised when a new cached media file would exceed the persistent volume limit."""
 
 
 def _get_shared_repo_dir():
@@ -25,6 +33,7 @@ def _get_stream_data_dir():
         return None
     path = Path(data_dir).expanduser()
     path.mkdir(parents=True, exist_ok=True)
+    (path / "uploads").mkdir(parents=True, exist_ok=True)
     return path
 
 
@@ -35,6 +44,14 @@ def _copy_file_if_missing(source, destination):
         return
 
     destination.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.link(source, destination)
+        return
+    except FileExistsError:
+        return
+    except OSError:
+        pass
+
     temporary_path = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -65,6 +82,97 @@ def _migrate_cache_files(source_dir, destination_dir):
             _copy_file_if_missing(source, destination_dir / relative_path)
 
 
+def _migrate_cache_files_once(source_dir, destination_dir):
+    source_dir = Path(source_dir)
+    if not source_dir.is_dir():
+        return
+    migration = (str(source_dir.resolve()), str(Path(destination_dir).resolve()))
+    if migration not in _CACHE_MIGRATIONS:
+        _migrate_cache_files(source_dir, destination_dir)
+        _CACHE_MIGRATIONS.add(migration)
+
+
+def _directory_size(directory):
+    directory = Path(directory)
+    if not directory.is_dir():
+        return 0
+
+    total = 0
+    counted_files = set()
+    for current, _, filenames in os.walk(directory, followlinks=False):
+        for filename in filenames:
+            path = Path(current) / filename
+            if not path.is_symlink():
+                file_stat = path.stat()
+                identity = (file_stat.st_dev, file_stat.st_ino)
+                if identity not in counted_files:
+                    total += file_stat.st_size
+                    counted_files.add(identity)
+    return total
+
+
+def _get_storage_limit_bytes():
+    raw_limit = os.environ.get(
+        "STREAM_STORAGE_LIMIT_MB", str(DEFAULT_STREAM_STORAGE_LIMIT_MB)
+    )
+    try:
+        limit_mb = int(raw_limit)
+    except (TypeError, ValueError) as error:
+        raise ValueError("STREAM_STORAGE_LIMIT_MB must be a positive integer.") from error
+    if limit_mb <= 0:
+        raise ValueError("STREAM_STORAGE_LIMIT_MB must be a positive integer.")
+    return limit_mb * 1024 * 1024
+
+
+def _get_storage_warning_percent():
+    raw_percent = os.environ.get(
+        "STREAM_STORAGE_WARNING_PERCENT",
+        str(DEFAULT_STREAM_STORAGE_WARNING_PERCENT),
+    )
+    try:
+        percent = int(raw_percent)
+    except (TypeError, ValueError) as error:
+        raise ValueError(
+            "STREAM_STORAGE_WARNING_PERCENT must be an integer from 1 to 100."
+        ) from error
+    if not 1 <= percent <= 100:
+        raise ValueError("STREAM_STORAGE_WARNING_PERCENT must be an integer from 1 to 100.")
+    return percent
+
+
+def get_stream_storage_status():
+    """Return persistent stream storage usage and the configured capacity."""
+    data_dir = _get_stream_data_dir()
+    if data_dir:
+        roots = [data_dir]
+        uploads_dir = data_dir / "uploads"
+    else:
+        roots = [Path(get_catalog_path()).parent, Path(_get_cache_dir())]
+        uploads_dir = Path(_get_cache_dir())
+
+    unique_roots = []
+    for root in roots:
+        resolved_root = root.resolve()
+        if not any(
+            resolved_root == existing or existing in resolved_root.parents
+            for existing in unique_roots
+        ):
+            unique_roots.append(resolved_root)
+
+    used_bytes = sum(_directory_size(root) for root in unique_roots)
+    limit_bytes = _get_storage_limit_bytes()
+    usage_percent = round(used_bytes * 100 / limit_bytes, 1)
+    return {
+        "used_bytes": used_bytes,
+        "limit_bytes": limit_bytes,
+        "used_mb": round(used_bytes / (1024 * 1024), 1),
+        "limit_mb": limit_bytes // (1024 * 1024),
+        "usage_percent": usage_percent,
+        "warning": usage_percent >= _get_storage_warning_percent(),
+        "uploads_dir": str(uploads_dir),
+    }
+
+
 def _get_cache_dir(cache_dir=None):
     global _STREAM_CACHE_DIR
 
@@ -76,8 +184,12 @@ def _get_cache_dir(cache_dir=None):
     if env_dir:
         cache_path = Path(env_dir).expanduser()
     elif data_dir := _get_stream_data_dir():
-        cache_path = data_dir / "stream_cache"
-        _migrate_cache_files(Path(__file__).resolve().parent / "stream_cache", cache_path)
+        cache_path = data_dir / "uploads"
+        _migrate_cache_files_once(data_dir / "stream_cache", cache_path)
+        _migrate_cache_files_once(
+            Path(__file__).resolve().parent / "stream_cache",
+            cache_path,
+        )
     elif _STREAM_CACHE_DIR:
         cache_path = Path(_STREAM_CACHE_DIR)
     else:
@@ -140,16 +252,34 @@ def save_stream_file(source_path, base_url=None, cache_dir=None, max_size_mb=Non
         return None
 
     max_bytes = _get_max_stream_file_size_bytes(max_size_mb)
-    if os.path.getsize(source_path) > max_bytes:
+    file_size = os.path.getsize(source_path)
+    if file_size > max_bytes:
         return None
 
     cache_path = Path(_get_cache_dir(cache_dir))
     cache_path.mkdir(parents=True, exist_ok=True)
-
+    data_dir = _get_stream_data_dir()
     token = uuid.uuid4().hex
     safe_name = os.path.basename(source_path).replace(" ", "_")
     target_path = cache_path / f"{token}_{safe_name}"
-    shutil.copy2(source_path, target_path)
+    persistent_cache = bool(
+        data_dir
+        and (
+            cache_path.resolve() == data_dir.resolve()
+            or data_dir.resolve() in cache_path.resolve().parents
+        )
+    )
+    with _STORAGE_WRITE_LOCK:
+        if persistent_cache:
+            limit_bytes = _get_storage_limit_bytes()
+            used_bytes = _directory_size(data_dir)
+            if used_bytes + file_size > limit_bytes:
+                raise StreamStorageLimitError(
+                    "Persistent storage limit reached "
+                    f"({used_bytes / (1024 * 1024):.1f} MB used of "
+                    f"{limit_bytes / (1024 * 1024):.0f} MB)."
+                )
+        shutil.copy2(source_path, target_path)
 
     base_url = get_public_base_url(base_url)
     return {

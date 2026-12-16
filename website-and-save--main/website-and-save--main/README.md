@@ -32,18 +32,25 @@ site-hosted videos in the website player support speeds up to 4×, 10-second ski
 mobile media-session seek controls where the browser supports them. To search by keywords, set a
 YouTube Data API v3 key in the `YOUTUBE_API_KEY` deployment environment variable.
 Direct media links use the website cache up to `MAX_STREAM_FILE_SIZE_MB` (default 5000 MB);
-configure `PUBLIC_BASE_URL` for the public player address. If downloading or caching fails, the
-bot tries posting to the public stream channel; the bot needs permission to post there. Duplicate
-uploads return their existing link instead of adding another catalog item.
+configure `PUBLIC_BASE_URL` for the public player address. Cached media files are stored separately
+from their JSON catalog records. If downloading or caching fails, the bot tries posting to the
+public stream channel; the bot needs permission to post there. Duplicate uploads return their
+existing link instead of adding another catalog item.
 
 For Railway persistent storage, mount the volume at `/app/data` and set
-`STREAM_DATA_DIR=/app/data`. The app stores `stream_catalog.json`, `stream_links.txt`, and
-`stream_cache/` there, creating missing directories as needed. When a destination file is absent,
-existing files from the legacy locations are copied without deleting or replacing either copy;
-explicit `STREAM_CATALOG_FILE`, `STREAM_LINKS_FILE`, or `STREAM_CACHE_DIR` values still take
-precedence. Configure `STUDY_ADMIN_USERNAME` and `STUDY_ADMIN_PASSWORD` before deployment, then
-sign in at `/admin/login`. Status-less entries from an existing catalog remain public for
-backwards compatibility; newly generated entries are pending until an admin approves them.
+`STREAM_DATA_DIR=/app/data`. The app stores `stream_catalog.json` and `stream_links.txt` as
+separate persistent records, and cached media files under `/app/data/uploads/`; missing folders
+are created automatically. Existing files in the old `stream_cache/` location are copied to
+`uploads/` without deleting or overwriting either copy. Explicit `STREAM_CATALOG_FILE`,
+`STREAM_LINKS_FILE`, or `STREAM_CACHE_DIR` values still take precedence.
+
+The default storage quota is `STREAM_STORAGE_LIMIT_MB=500`; new local cache copies that would
+exceed it are refused, while the bot can still try its Telegram-channel fallback. The admin
+dashboard reports volume usage and warns at `STREAM_STORAGE_WARNING_PERCENT=80`. Remove
+unneeded media or raise the limit only when the Railway volume has enough capacity. Configure
+`STUDY_ADMIN_USERNAME` and `STUDY_ADMIN_PASSWORD` before deployment, then sign in at
+`/admin/login`. Status-less entries from an existing catalog remain public for backwards
+compatibility; newly generated entries are pending until an admin approves them.
 
 ## Background processing and Railway
 
@@ -57,14 +64,14 @@ Telegram API limits.
 Set `MONGODB_URI` (or the legacy `MONGO_DB`) to use the pooled MongoDB task queue. The pool size
 is controlled by `MONGO_MAX_POOL_SIZE`. If the URI is absent or MongoDB cannot be reached at
 startup, the worker logs the problem and uses SQLite at `TASK_QUEUE_DB`; existing JSON user,
-session, and plan files are not migrated or rewritten. For recovery across Railway deployments,
-attach a persistent volume at `/app/data` and set
-`TASK_QUEUE_DB=/app/data/background_tasks.sqlite3`. To keep media files and public catalog links
-on that same volume, also set `STREAM_CACHE_DIR`, `STREAM_LINKS_FILE`, and `STREAM_CATALOG_FILE`
-to paths under `/app/data`. Copy existing catalog/cache files to the volume before changing those
-paths; the bot cannot recover data that Railway has already discarded.
+session, and plan files are not migrated or rewritten. For recovery across Railway deployments, attach a persistent volume at `/app/data` and set
+`TASK_QUEUE_DB=/app/data/background_tasks.sqlite3`. With `STREAM_DATA_DIR=/app/data`, media files
+and public catalog links are stored on that volume by default. Copy existing catalog/cache files
+to the volume before changing storage paths; the bot cannot recover data that Railway has already
+discarded.
 
-The Railway deployment uses `railway.json`, builds the existing Dockerfile, and checks `/health`.
+The Railway deployment uses the repository-root `railway.json` and `Dockerfile` (the application
+source remains in `website-and-save--main/website-and-save--main/`) and checks `/health`.
 The health endpoint returns success only while both the website process and bot subprocess are
 running. The bot subprocess is restarted with backoff after an unexpected exit; SIGTERM drains
 workers for `WORKER_SHUTDOWN_TIMEOUT` seconds before pending jobs are left for recovery. Keep one
