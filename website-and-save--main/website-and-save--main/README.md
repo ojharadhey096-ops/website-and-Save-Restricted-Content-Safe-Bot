@@ -52,8 +52,9 @@ exceed it are refused, while the bot can still try its Telegram-channel fallback
 dashboard reports volume usage and warns at `STREAM_STORAGE_WARNING_PERCENT=80`. Remove
 unneeded media or raise the limit only when the Railway volume has enough capacity. Set
 `STUDY_ADMIN_USERNAME`, a strong `STUDY_ADMIN_PASSWORD`, and a persistent random
-`FLASK_SECRET_KEY` in the deployment environment before enabling the admin dashboard, then sign
-in at `/admin/login`. Admin login is disabled when its username or password is missing; the app
+`FLASK_SECRET_KEY` in the deployment environment before enabling the admin dashboard, then use
+the Admin Login popup or visit `/admin/login`. Admin login is disabled when its username,
+password, or Flask secret key is missing; the app
 does not ship with default credentials. Status-less entries from an existing catalog remain
 public for backwards compatibility; newly generated entries are pending until an admin approves
 them.

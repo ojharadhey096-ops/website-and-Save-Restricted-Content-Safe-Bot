@@ -57,7 +57,10 @@ def test_homepage_uses_hindi_labels_and_responsive_devanagari_font():
     assert '<html lang="hi">' in page
     assert "आपकी डिजिटल पाठशाला" in page
     assert "🔎 खोजें" in page
-    assert 'href="/admin/login">Admin Login</a>' in page
+    assert "showModal()" in page
+    assert '<dialog id="admin-login-dialog"' in page
+    assert 'action="/admin/login" method="post"' in page
+    assert 'name="username"' in page and 'name="password"' in page
     assert "Math.random() * 360" in page
     assert "filter:blur(78px)" in page
 
@@ -65,7 +68,8 @@ def test_homepage_uses_hindi_labels_and_responsive_devanagari_font():
     assert study_page.status_code == 200
     study_html = study_page.get_data(as_text=True)
     assert "आपकी अध्ययन सामग्री" in study_html
-    assert 'href="/admin/login">Admin Login</a>' in study_html
+    assert "showModal()" in study_html
+    assert '<dialog id="admin-login-dialog"' in study_html
     assert "Math.random() * 360" in study_html
     assert "filter:blur(78px)" in study_html
 

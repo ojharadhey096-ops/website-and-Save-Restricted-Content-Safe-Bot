@@ -89,7 +89,17 @@ def home():
           .topbar a { color:white; text-decoration:none; margin-right:12px; font-weight:600; }
           .topbar .right { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
           .theme-toggle { border:none; border-radius:999px; padding:8px 10px; background:linear-gradient(135deg,#2563eb,#0ea5e9); color:white; cursor:pointer; }
-          .admin-link { color:white; text-decoration:none; padding:8px 12px; border-radius:999px; background:#1d4ed8; font-weight:700; }
+          .admin-link { border:0; color:white; text-decoration:none; padding:8px 12px; border-radius:999px; background:#1d4ed8; font:inherit; font-weight:700; cursor:pointer; }
+          dialog { width:min(420px,calc(100% - 28px)); padding:0; border:1px solid #3b5f96; border-radius:20px; color:#f8fafc; background:#0d1930; box-shadow:0 28px 90px #0009; }
+          dialog::backdrop { background:#020617c9; backdrop-filter:blur(6px); }
+          .admin-dialog-form { display:grid; gap:14px; padding:24px; }
+          .admin-dialog-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+          .admin-dialog-heading h2 { margin:0; font-size:1.35rem; }
+          .admin-dialog-close { border:0; border-radius:9px; padding:7px 10px; background:#1d2c46; color:inherit; font-size:1.1rem; cursor:pointer; }
+          .admin-dialog-form label { display:grid; gap:6px; color:#c8d7ee; font-weight:650; }
+          .admin-dialog-form input { width:100%; min-height:44px; padding:10px 12px; border:1px solid #35527c; border-radius:10px; background:#071326; color:inherit; font:inherit; }
+          .admin-dialog-submit { min-height:44px; border:0; border-radius:10px; background:#2563eb; color:white; font:inherit; font-weight:750; cursor:pointer; }
+          .admin-dialog-note { margin:0; color:#9fb0c8; font-size:.86rem; }
           .hero { padding:32px; border-radius:24px; background:linear-gradient(135deg,#123b82,#1d4ed8 58%,#2563eb); box-shadow:0 20px 45px rgba(0,0,0,0.25); }
           .hero h1 { margin:0 0 8px; font-size:2rem; }
           .hero p { color:#e2e8f0; margin:0 0 16px; }
@@ -129,6 +139,10 @@ def home():
           body[data-theme="light"] .topbar { background:rgba(255,255,255,0.9); border-color:#dbeafe; }
           body[data-theme="light"] .topbar a { color:#0f172a; }
           body[data-theme="light"] .admin-link { color:white; }
+          body[data-theme="light"] dialog { color:#122035; background:#fff; border-color:#c7d8f0; }
+          body[data-theme="light"] .admin-dialog-form label { color:#334155; }
+          body[data-theme="light"] .admin-dialog-form input { color:#122035; background:#f8fafc; border-color:#cbd5e1; }
+          body[data-theme="light"] .admin-dialog-close { color:#122035; background:#e8eef8; }
         </style>
         <script>
           const ambientHue = Math.floor(Math.random() * 360);
@@ -142,10 +156,22 @@ def home():
           <div class="right">
             <a href="/">होम</a>
             <a href="/study">अध्ययन</a>
-            <a class="admin-link" href="/admin/login">Admin Login</a>
+            <button class="admin-link" type="button" onclick="document.getElementById('admin-login-dialog').showModal()">Admin Login</button>
             <button class="theme-toggle" type="button" aria-label="थीम बदलें" onclick="toggleTheme()">☀️</button>
           </div>
         </div>
+        <dialog id="admin-login-dialog" aria-labelledby="admin-login-title">
+          <form class="admin-dialog-form" action="/admin/login" method="post">
+            <div class="admin-dialog-heading">
+              <h2 id="admin-login-title">Admin Login</h2>
+              <button class="admin-dialog-close" type="button" aria-label="Close login" onclick="document.getElementById('admin-login-dialog').close()">×</button>
+            </div>
+            <label for="admin-username">Username<input id="admin-username" name="username" autocomplete="username" required></label>
+            <label for="admin-password">Password<input id="admin-password" name="password" type="password" autocomplete="current-password" required></label>
+            <p class="admin-dialog-note">Use the credentials configured by the site owner.</p>
+            <button class="admin-dialog-submit" type="submit">Sign in</button>
+          </form>
+        </dialog>
         <div class="wrap">
           <div class="hero">
             <h1>StudyHub — आपकी डिजिटल पाठशाला</h1>
@@ -310,7 +336,17 @@ def study_home():
           .topbar a { color:var(--text); text-decoration:none; font-weight:650; }
           .topbar .right { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:12px; }
           .theme-toggle { border:1px solid #3c5a85; border-radius:10px; padding:8px 11px; background:#15345f; color:var(--text); cursor:pointer; }
-          .admin-link { color:white!important; text-decoration:none; padding:8px 12px; border-radius:10px; background:#2563eb; font-weight:700; }
+          .admin-link { border:0; color:white!important; text-decoration:none; padding:8px 12px; border-radius:10px; background:#2563eb; font:inherit; font-weight:700; cursor:pointer; }
+          dialog { width:min(420px,calc(100% - 28px)); padding:0; border:1px solid #3b5f96; border-radius:20px; color:#f8fafc; background:#0d1930; box-shadow:0 28px 90px #0009; }
+          dialog::backdrop { background:#020617c9; backdrop-filter:blur(6px); }
+          .admin-dialog-form { display:grid; gap:14px; padding:24px; }
+          .admin-dialog-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+          .admin-dialog-heading h2 { margin:0; font-size:1.35rem; }
+          .admin-dialog-close { border:0; border-radius:9px; padding:7px 10px; background:#1d2c46; color:inherit; font-size:1.1rem; cursor:pointer; }
+          .admin-dialog-form label { display:grid; gap:6px; color:#c8d7ee; font-weight:650; }
+          .admin-dialog-form input { width:100%; min-height:44px; padding:10px 12px; border:1px solid #35527c; border-radius:10px; background:#071326; color:inherit; font:inherit; }
+          .admin-dialog-submit { min-height:44px; border:0; border-radius:10px; background:#2563eb; color:white; font:inherit; font-weight:750; cursor:pointer; }
+          .admin-dialog-note { margin:0; color:#9fb0c8; font-size:.86rem; }
           .hero { padding:clamp(22px,4vw,42px); border-radius:24px; background:linear-gradient(125deg,#123b82,#1d4ed8 58%,#2563eb); border:1px solid #397ce5; box-shadow:0 22px 55px #0004; }
           .hero h1 { margin:0 0 8px; font-size:clamp(30px,5vw,48px); letter-spacing:-.04em; }
           .hero p { color:#dceaff; max-width:680px; }
@@ -353,6 +389,10 @@ def study_home():
           body[data-theme="light"] .topbar { background:#ffffffed; border-color:#d5e0ed; }
           body[data-theme="light"] .topbar a { color:#122035; }
           body[data-theme="light"] .hero p { color:#465b74; }
+          body[data-theme="light"] dialog { color:#122035; background:#fff; border-color:#c7d8f0; }
+          body[data-theme="light"] .admin-dialog-form label { color:#334155; }
+          body[data-theme="light"] .admin-dialog-form input { color:#122035; background:#f8fafc; border-color:#cbd5e1; }
+          body[data-theme="light"] .admin-dialog-close { color:#122035; background:#e8eef8; }
           @media(max-width:600px) { .wrap{padding:16px 12px 36px}.topbar{top:6px;margin:6px 8px 14px;padding:10px 12px}.topbar .right{gap:8px}.hero{border-radius:18px}.folder-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))} }
         </style>
         <script>
@@ -367,10 +407,22 @@ def study_home():
           <div class="right">
             <a href="/">होम</a>
             <a href="/study">अध्ययन</a>
-            <a class="admin-link" href="/admin/login">Admin Login</a>
+            <button class="admin-link" type="button" onclick="document.getElementById('admin-login-dialog').showModal()">Admin Login</button>
             <button class="theme-toggle" type="button" aria-label="थीम बदलें" onclick="toggleTheme()">☀️</button>
           </div>
         </div>
+        <dialog id="admin-login-dialog" aria-labelledby="admin-login-title">
+          <form class="admin-dialog-form" action="/admin/login" method="post">
+            <div class="admin-dialog-heading">
+              <h2 id="admin-login-title">Admin Login</h2>
+              <button class="admin-dialog-close" type="button" aria-label="Close login" onclick="document.getElementById('admin-login-dialog').close()">×</button>
+            </div>
+            <label for="admin-username">Username<input id="admin-username" name="username" autocomplete="username" required></label>
+            <label for="admin-password">Password<input id="admin-password" name="password" type="password" autocomplete="current-password" required></label>
+            <p class="admin-dialog-note">Use the credentials configured by the site owner.</p>
+            <button class="admin-dialog-submit" type="submit">Sign in</button>
+          </form>
+        </dialog>
         <div class="wrap">
           <div class="hero">
             <h1>आपकी अध्ययन सामग्री</h1>
