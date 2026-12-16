@@ -48,13 +48,29 @@ def test_health_endpoint_tracks_bot_subprocess(monkeypatch):
     assert response.get_json()["status"] == "degraded"
 
 
+def test_stream_thumbnail_route_serves_catalog_thumbnail(tmp_path, monkeypatch):
+    thumbnail = tmp_path / "thumb.jpg"
+    thumbnail.write_bytes(b"jpeg")
+    monkeypatch.setattr(
+        app_module,
+        "get_stream_thumbnail_path",
+        lambda _token: str(thumbnail),
+    )
+
+    response = app.test_client().get("/thumbnail/video-token")
+
+    assert response.status_code == 200
+    assert response.mimetype == "image/jpeg"
+    assert response.data == b"jpeg"
+
+
 def test_homepage_uses_hindi_labels_and_responsive_devanagari_font():
     client = app.test_client()
     response = client.get("/")
 
     assert response.status_code == 200
     page = response.get_data(as_text=True)
-    assert '<html lang="hi">' in page
+    assert '<html lang="Eng">' in page
     assert "आपकी डिजिटल पाठशाला" in page
     assert "🔎 खोजें" in page
     assert "showModal()" in page
@@ -81,6 +97,7 @@ def test_study_page_shows_thumbnail_cards_and_fallbacks(monkeypatch):
         "subject": "Physics",
         "category": "Class 11",
         "folder": "Mechanics",
+        "description": "Motion and force lesson",
         "thumbnail_url": "https://images.example/physics.jpg",
         "watch_url": "/study/watch/thumb",
     }
@@ -90,6 +107,7 @@ def test_study_page_shows_thumbnail_cards_and_fallbacks(monkeypatch):
         "subject": "Chemistry",
         "category": "Class 12",
         "folder": "Atoms",
+        "description": "Atomic structure lesson",
         "thumbnail_url": "",
         "watch_url": "/study/watch/fallback",
     }
@@ -116,6 +134,8 @@ def test_study_page_shows_thumbnail_cards_and_fallbacks(monkeypatch):
     assert 'src="https://images.example/physics.jpg"' in page
     assert 'alt="" loading="lazy" decoding="async"' in page
     assert "Ch" in page
+    assert "Motion and force lesson" in page
+    assert "Atomic structure lesson" in page
     assert 'href="/study/watch/thumb"' in page
     assert 'href="/study/watch/fallback"' in page
     assert 'href="/study?folder=Mechanics"' in page
@@ -162,7 +182,7 @@ def test_player_page_offers_1080p_and_extended_playback_controls(monkeypatch):
     token = "a" * 32
     monkeypatch.setattr(app_module, "get_stream_file", lambda _token: {"file_path": "/tmp/video.mp4"})
     monkeypatch.setattr(app_module, "get_public_base_url", lambda: "https://example.com")
-    monkeypatch.setattr(app_module, "get_stream_entry", lambda _token: {"status": "approved"})
+    monkeypatch.setattr(app_module, "get_stream_entry", lambda _token: {"status": "pending"})
 
     response = app.test_client().get(f"/player/{token}")
 
@@ -240,6 +260,7 @@ def test_telegram_fallback_watch_page_embeds_media_on_website(monkeypatch):
         "subject": "Science",
         "category": "Class 10",
         "description": "Large public video",
+        "status": "pending",
         "stream_url": "",
         "player_url": "https://example.com/study/watch/tg-1234567890abcdef12345678",
     }
@@ -269,7 +290,7 @@ def test_telegram_watch_page_rejects_external_embed_url(monkeypatch):
     assert response.status_code == 404
 
 
-def test_admin_approves_pending_link_and_persists_folder_and_category(monkeypatch, tmp_path):
+def test_pending_link_is_public_and_admin_can_assign_folder(monkeypatch, tmp_path):
     token = "c" * 32
     catalog_path = tmp_path / "catalog.json"
     entry = {
@@ -302,9 +323,12 @@ def test_admin_approves_pending_link_and_persists_folder_and_category(monkeypatc
     )
     client = app.test_client()
 
-    assert client.get("/study").get_data(as_text=True).find("Pending lesson") == -1
-    assert client.get(f"/player/{token}").status_code == 404
-    assert client.get(f"/stream/{token}").status_code == 404
+    public_study = client.get("/study").get_data(as_text=True)
+    assert "Pending lesson" in public_study
+    assert "Review me" in public_study
+    assert client.get(f"/study/watch/{token}").status_code == 200
+    assert client.get(f"/player/{token}").status_code == 200
+    assert client.get(f"/stream/{token}").status_code == 200
     assert client.post(
         f"/admin/update/{token}",
         data={"status": "approved", "csrf_token": "invalid"},
@@ -317,6 +341,7 @@ def test_admin_approves_pending_link_and_persists_folder_and_category(monkeypatc
     dashboard = client.get("/admin/dashboard")
     dashboard_html = dashboard.get_data(as_text=True)
     assert "Pending lesson" in dashboard_html
+    assert "Publication status" not in dashboard_html
     assert "Warning: storage is nearly full" in dashboard_html
     csrf_token = re.search(
         r'name="csrf_token" value="([^"]+)"',
@@ -332,7 +357,6 @@ def test_admin_approves_pending_link_and_persists_folder_and_category(monkeypatc
             "category": "Biology",
             "folder": "Cells",
             "description": "Approved for study",
-            "status": "approved",
         },
     )
 

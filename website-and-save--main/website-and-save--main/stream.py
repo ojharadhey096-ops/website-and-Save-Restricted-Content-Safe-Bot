@@ -346,6 +346,7 @@ async def build_public_stream_link(message, media_file=None, folder_override=Non
                     "stream_url": saved["stream_url"],
                     "token": saved["token"],
                     "file_path": saved["file_path"],
+                    "thumbnail_url": saved.get("thumbnail_url", ""),
                 }
             cache_error = "File exceeds MAX_STREAM_FILE_SIZE_MB or cannot be cached."
         except (OSError, ValueError) as error:
@@ -375,6 +376,11 @@ async def build_public_stream_link(message, media_file=None, folder_override=Non
             metadata["category"],
             metadata["date"],
             content_hash,
+            thumbnail_source_path=(
+                media_file
+                if media_file and os.path.exists(media_file)
+                else None
+            ),
         )
         return {
             "source": "telegram",
@@ -382,6 +388,7 @@ async def build_public_stream_link(message, media_file=None, folder_override=Non
             "stream_url": "",
             "telegram_url": entry["telegram_url"],
             "token": entry["token"],
+            "thumbnail_url": entry.get("thumbnail_url", ""),
             "fallback_reason": cache_error,
             "duplicate": entry.get("duplicate", False),
         }
@@ -420,24 +427,24 @@ def build_public_study_link(metadata=None, base_url=None):
 
 
 def build_stream_reply_text(public_link, study_url=None):
-    """Build a Telegram reply for a link awaiting publication approval."""
+    """Build a Telegram reply for a video published to the study website."""
     lines = [
-        "⏳ **Link sent for admin approval**",
+        "✅ **Video is live on the website**",
         "",
         f"📺 Player: {public_link['player_url']}",
         "",
-        "Admin approve karne ke baad hi website par public hoga.",
+        "The video is listed in the study library.",
     ]
     if public_link.get("stream_url"):
         lines.extend([
             f"🔗 Direct Stream: {public_link['stream_url']}",
             "",
-            "🌐 Approval ke baad website par video online dekha ja sakega.",
+            "🌐 Open the player to watch it on the website.",
         ])
     elif public_link.get("source") == "telegram":
         lines.extend([
             "",
-            "🌐 Approval ke baad website player par video dekha ja sakega.",
+            "🌐 Open the player to watch it on the website.",
         ])
     if study_url and study_url != public_link["player_url"]:
         lines.extend([
@@ -513,6 +520,7 @@ async def prepare_media_link(message, media_file=None, folder_override=None):
             folder=metadata["folder"],
             date=metadata["date"],
             content_hash=content_hash,
+            thumbnail_url=public_link.get("thumbnail_url"),
         )
         if isinstance(catalog_result, dict) and catalog_result.get("duplicate"):
             entry = catalog_result.get("entry", {})

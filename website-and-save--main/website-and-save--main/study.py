@@ -117,7 +117,7 @@ def build_video_index(catalog_path: Optional[str] = None, subject: Optional[str]
     """Build a study-site index from catalog entries and optional filters."""
     videos = [
         video for video in load_catalog_entries(catalog_path)
-        if video.get("status") == "approved"
+        if video.get("status") != "rejected"
     ]
 
     subject_param = (subject or "").strip()

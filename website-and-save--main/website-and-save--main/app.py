@@ -15,6 +15,7 @@ from flask import Flask, send_file, abort, redirect, request, render_template_st
 from safe_repo.core.media_links import (
   get_public_base_url,
   get_stream_file,
+  get_stream_thumbnail_path,
   read_stream_entries,
   get_stream_entry,
 )
@@ -376,6 +377,7 @@ def study_home():
           .lesson-copy { display:flex; flex:1; flex-direction:column; min-width:0; padding:12px; }
           .lesson-title { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.35; }
           .lesson-meta { margin-top:5px; }
+          .lesson-description { display:-webkit-box; overflow:hidden; margin:7px 0 0; color:#b9c9df; font-size:.88rem; line-height:1.4; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
           .lesson-cta { margin-top:auto; padding-top:12px; color:var(--blue-light); font-size:.86rem; font-weight:700; }
           .muted { color:var(--muted); font-size:.92rem; }
           body[data-theme="light"] { color-scheme:light; background:#f2f6fb; color:#122035; }
@@ -385,6 +387,7 @@ def study_home():
           body[data-theme="light"] .folder-card:hover,body[data-theme="light"] .list a.lesson:hover { color:#122035; border-color:#2563eb; }
           body[data-theme="light"] .folder-icon { background:#e4efff; }
           body[data-theme="light"] .lesson-cta { color:#1d4ed8; }
+          body[data-theme="light"] .lesson-description { color:#52647c; }
           body[data-theme="light"] .muted { color:#52647c; }
           body[data-theme="light"] .topbar { background:#ffffffed; border-color:#d5e0ed; }
           body[data-theme="light"] .topbar a { color:#122035; }
@@ -458,7 +461,7 @@ def study_home():
                 {% endfor %}
               </div>
             {% else %}
-              <div class="card muted">No folders yet. An admin can assign a folder to a lesson in the review dashboard.</div>
+              <div class="card muted">No folders yet. Assign folders to videos from the admin media library.</div>
             {% endif %}
           </section>
           <section class="section" aria-labelledby="videos-title">
@@ -477,13 +480,14 @@ def study_home():
                     <div class="lesson-copy">
                       <strong class="lesson-title">{{ item.title }}</strong>
                       <div class="muted lesson-meta">{{ item.subject }} · {{ item.folder or 'General' }}</div>
+                      {% if item.description %}<p class="lesson-description">{{ item.description }}</p>{% endif %}
                       <div class="lesson-cta">▶ Watch lesson</div>
                     </div>
                   </a>
                 {% endfor %}
               </div>
             {% else %}
-              <div class="card muted">No approved videos match this search yet.</div>
+              <div class="card muted">No videos match this search yet.</div>
             {% endif %}
           </section>
         </div>
@@ -568,7 +572,7 @@ def study_watch_page(token):
 
     if not video:
         abort(404)
-    if str(video.get("status") or "approved").lower() != "approved" and not is_admin():
+    if str(video.get("status") or "approved").lower() == "rejected" and not is_admin():
         abort(404)
     if video.get("source") == "youtube" and not re.fullmatch(
         r"[A-Za-z0-9_-]{11}", video.get("youtube_video_id") or ""
@@ -672,6 +676,21 @@ def study_watch_page(token):
     """, video=video, related_videos=related_videos)
 
 
+@app.route('/thumbnail/<token>')
+def stream_thumbnail(token):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", token):
+        abort(404)
+    thumbnail_path = get_stream_thumbnail_path(token)
+    if not thumbnail_path:
+        abort(404)
+    return send_file(
+        thumbnail_path,
+        mimetype="image/jpeg",
+        conditional=True,
+        max_age=86400,
+    )
+
+
 @app.route('/health')
 def health_check():
     """Report web and bot subprocess readiness."""
@@ -699,7 +718,7 @@ def catalog_page():
     entries = read_stream_entries()
     entries = [
         entry for entry in entries
-        if str(entry.get("status") or "approved").lower() == "approved"
+        if str(entry.get("status") or "approved").lower() != "rejected"
     ]
 
     filtered = []
@@ -887,7 +906,7 @@ def _require_published_or_admin(token):
     if not catalog_entry:
         abort(404)
     if (
-        str(catalog_entry.get("status") or "approved").lower() != "approved"
+        str(catalog_entry.get("status") or "approved").lower() == "rejected"
         and not is_admin()
     ):
         abort(404)

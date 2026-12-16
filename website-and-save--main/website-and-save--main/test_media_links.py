@@ -13,6 +13,7 @@ from safe_repo.core.media_links import (
     append_stream_link,
     find_stream_entry_by_content_hash,
     get_public_base_url,
+    get_stream_thumbnail_path,
     get_stream_storage_status,
     is_public_base_url_configured,
     read_stream_entries,
@@ -37,6 +38,29 @@ def test_save_stream_file_creates_public_stream_and_player_urls(tmp_path):
     assert result["player_url"].startswith("https://example.com/player/")
     assert os.path.exists(result["file_path"])
     assert os.path.getsize(result["file_path"]) == len(b"test-media")
+
+
+def test_save_stream_file_persists_video_thumbnail(tmp_path, monkeypatch):
+    source = tmp_path / "sample.mp4"
+    source.write_bytes(b"test-media")
+    cache_dir = tmp_path / "cache"
+    monkeypatch.setattr(media_links.shutil, "which", lambda _name: "/usr/bin/ffmpeg")
+
+    def fake_ffmpeg(command, **_kwargs):
+        Path(command[-1]).write_bytes(b"jpeg")
+
+    monkeypatch.setattr(media_links.subprocess, "run", fake_ffmpeg)
+    result = save_stream_file(
+        str(source),
+        base_url="https://example.com",
+        cache_dir=str(cache_dir),
+    )
+
+    assert result is not None
+    assert result["thumbnail_url"] == f"https://example.com/thumbnail/{result['token']}"
+    thumbnail_path = get_stream_thumbnail_path(result["token"])
+    assert thumbnail_path is not None
+    assert Path(thumbnail_path).read_bytes() == b"jpeg"
 
 
 def test_save_stream_file_rejects_large_files(tmp_path):
@@ -103,6 +127,7 @@ def test_append_stream_link_stores_catalog_entry(tmp_path):
         description="A sample description",
         title="Sample title",
         token="demo",
+        thumbnail_url="https://example.com/thumb.jpg",
     )
 
     assert archive_path.exists()
@@ -111,7 +136,8 @@ def test_append_stream_link_stores_catalog_entry(tmp_path):
     assert len(entries) == 1
     assert entries[0]["subject"] == "Movie"
     assert entries[0]["token"] == "demo"
-    assert entries[0]["status"] == "pending"
+    assert entries[0]["thumbnail_url"] == "https://example.com/thumb.jpg"
+    assert entries[0]["status"] == "approved"
 
 
 def test_append_stream_link_deduplicates_player_urls(tmp_path):
@@ -272,7 +298,7 @@ def test_telegram_stream_entry_creates_website_player_and_deduplicates(tmp_path)
     assert len(entries) == 1
     assert entries[0]["source"] == "telegram"
     assert entries[0]["telegram_url"] == "https://t.me/streamchannel/2764?embed=1"
-    assert entries[0]["status"] == "pending"
+    assert entries[0]["status"] == "approved"
 
 
 def test_add_youtube_catalog_entry_is_public_and_idempotent(tmp_path):
@@ -301,7 +327,7 @@ def test_add_youtube_catalog_entry_is_public_and_idempotent(tmp_path):
     assert entries[0]["youtube_video_id"] == "abcdefghijk"
     assert entries[0]["description"].startswith("Folder: YouTube")
     assert entries[0]["player_url"] == "https://study.example/study/watch/yt-abcdefghijk"
-    assert entries[0]["status"] == "pending"
+    assert entries[0]["status"] == "approved"
 
 
 def test_add_youtube_catalog_entry_does_not_overwrite_invalid_catalog(tmp_path):

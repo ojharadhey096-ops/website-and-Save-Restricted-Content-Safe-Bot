@@ -308,7 +308,7 @@ def test_build_video_index_filters_by_folder(tmp_path):
     assert [video["token"] for video in index["videos"]] == ["one"]
 
 
-def test_build_video_index_only_includes_approved_links(tmp_path):
+def test_build_video_index_includes_pending_links_but_keeps_rejected_hidden(tmp_path):
     catalog_path = tmp_path / "catalog.json"
     catalog_path.write_text(json.dumps([
         {
@@ -346,6 +346,10 @@ def test_build_video_index_only_includes_approved_links(tmp_path):
 
     index = build_video_index(str(catalog_path))
 
-    assert {video["token"] for video in index["videos"]} == {"approved", "legacy"}
+    assert {video["token"] for video in index["videos"]} == {
+        "approved",
+        "pending",
+        "legacy",
+    }
     assert {category["name"] for category in index["categories"]} == {"Biology", "History"}
     assert {folder["name"] for folder in index["folders"]} == {"Cells", "Archive"}

@@ -24,9 +24,10 @@ This branch uses Pyrogram V2. A user session login is required for Telegram mess
 - **`yt`**: Add a YouTube link to the public website as an official embed, or search videos.
 
 The bot owner can use `/yt <YouTube video link>` or send a YouTube video URL directly to the
-bot in a private chat to submit it for review and get its preview URL. New generated media and
-YouTube links stay private until an admin approves them in `/admin/dashboard`. The page embeds
-the original YouTube player: playback still uses YouTube, and the bot does not download or
+bot in a private chat to add it to the website and get its player URL. Generated media and
+YouTube links are published immediately. Admins can organize them into folders and edit their
+descriptions from `/admin/dashboard`. The page embeds the original YouTube player: playback
+still uses YouTube, and the bot does not download or
 re-upload the video. YouTube playback speeds depend on the official player;
 site-hosted videos in the website player support speeds up to 4×, 10-second skip controls, and
 mobile media-session seek controls where the browser supports them. To search by keywords, set a
@@ -58,9 +59,8 @@ unneeded media or raise the limit only when the Railway volume has enough capaci
 the Admin Login popup or visit `/admin/login`. Admin login is disabled when its username,
 password, or Flask secret key is missing; the app
 does not ship with default credentials. Set these three variables on the Railway service running
-the website, then redeploy. Status-less entries from an existing catalog remain
-public for backwards compatibility; newly generated entries are pending until an admin approves
-them.
+the website, then redeploy. Newly generated links appear on the website immediately; use the
+admin media library to edit their details and assign folders.
 
 ## Background processing and Railway
 

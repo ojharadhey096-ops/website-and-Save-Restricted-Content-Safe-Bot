@@ -1,8 +1,10 @@
 import json
 import hashlib
+import logging
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import threading
 import uuid
@@ -17,6 +19,8 @@ _STORAGE_WRITE_LOCK = threading.Lock()
 _CACHE_MIGRATIONS = set()
 DEFAULT_STREAM_STORAGE_LIMIT_MB = 500
 DEFAULT_STREAM_STORAGE_WARNING_PERCENT = 80
+MAX_STREAM_THUMBNAIL_BYTES = 200 * 1024
+logger = logging.getLogger(__name__)
 
 
 class StreamStorageLimitError(ValueError):
@@ -236,6 +240,94 @@ def is_public_base_url_configured():
     )
 
 
+def create_stream_thumbnail(source_path, token, base_url=None):
+    """Create a small persistent thumbnail for a video when ffmpeg is available."""
+    token = str(token or "")
+    if (
+        not source_path
+        or not os.path.isfile(source_path)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", token)
+        or Path(source_path).suffix.lower()
+        not in {".mp4", ".m4v", ".mov", ".mkv", ".webm"}
+    ):
+        return ""
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        logger.warning("ffmpeg is unavailable; skipping stream thumbnail for %s", token)
+        return ""
+
+    base_url = get_public_base_url(base_url)
+    thumbnail_dir = Path(_get_cache_dir()) / "thumbnails"
+    thumbnail_dir.mkdir(parents=True, exist_ok=True)
+    thumbnail_path = thumbnail_dir / f"{token}.jpg"
+    if thumbnail_path.is_file():
+        return f"{base_url}/thumbnail/{token}"
+
+    temporary_path = thumbnail_dir / f".{token}.{uuid.uuid4().hex}.tmp.jpg"
+    try:
+        subprocess.run(
+            [
+                ffmpeg,
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-ss",
+                "1",
+                "-i",
+                str(source_path),
+                "-frames:v",
+                "1",
+                "-vf",
+                "scale=480:-2",
+                "-q:v",
+                "7",
+                "-y",
+                str(temporary_path),
+            ],
+            check=True,
+            capture_output=True,
+            timeout=45,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        logger.warning("Could not create stream thumbnail for %s: %s", token, error)
+        temporary_path.unlink(missing_ok=True)
+        return ""
+
+    if not temporary_path.is_file() or temporary_path.stat().st_size > MAX_STREAM_THUMBNAIL_BYTES:
+        logger.warning("Stream thumbnail for %s is missing or exceeds the size limit", token)
+        temporary_path.unlink(missing_ok=True)
+        return ""
+
+    data_dir = _get_stream_data_dir()
+    with _STORAGE_WRITE_LOCK:
+        if data_dir:
+            thumbnail_size = temporary_path.stat().st_size
+            used_bytes = _directory_size(data_dir)
+            try:
+                temporary_path.resolve().relative_to(data_dir.resolve())
+            except ValueError:
+                pass
+            else:
+                used_bytes -= thumbnail_size
+            if used_bytes + thumbnail_size > _get_storage_limit_bytes():
+                logger.warning("Not enough persistent storage for stream thumbnail %s", token)
+                temporary_path.unlink(missing_ok=True)
+                return ""
+        os.replace(temporary_path, thumbnail_path)
+
+    return f"{base_url}/thumbnail/{token}"
+
+
+def get_stream_thumbnail_path(token):
+    """Return a thumbnail path only for a safe token with an existing image."""
+    token = str(token or "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", token):
+        return None
+    thumbnail_path = Path(_get_cache_dir()) / "thumbnails" / f"{token}.jpg"
+    return str(thumbnail_path) if thumbnail_path.is_file() else None
+
+
 def _get_max_stream_file_size_bytes(max_size_mb=None):
     if max_size_mb is not None:
         try:
@@ -286,11 +378,13 @@ def save_stream_file(source_path, base_url=None, cache_dir=None, max_size_mb=Non
         shutil.copy2(source_path, target_path)
 
     base_url = get_public_base_url(base_url)
+    thumbnail_url = create_stream_thumbnail(source_path, token, base_url)
     return {
         "token": token,
         "file_path": str(target_path),
         "stream_url": f"{base_url}/stream/{token}",
         "player_url": f"{base_url}/player/{token}",
+        "thumbnail_url": thumbnail_url,
     }
 
 
@@ -346,6 +440,7 @@ def append_stream_link(
     folder=None,
     date=None,
     content_hash=None,
+    thumbnail_url=None,
 ):
     """Append a generated stream link to a text archive file and save structured metadata."""
     archive_file = Path(get_archive_path(archive_path))
@@ -364,7 +459,8 @@ def append_stream_link(
         "token": token or os.path.basename(player_url).split("/")[-1],
         "player_url": player_url,
         "stream_url": stream_url,
-        "status": "pending",
+        "thumbnail_url": str(thumbnail_url or ""),
+        "status": "approved",
     }
     if folder:
         entry["folder"] = folder
@@ -466,6 +562,7 @@ def add_telegram_stream_entry(
     content_hash=None,
     base_url=None,
     catalog_path=None,
+    thumbnail_source_path=None,
 ):
     """Create a website watch page backed by a public Telegram video embed."""
     parsed_url = urlparse(str(telegram_url or ""))
@@ -483,6 +580,11 @@ def add_telegram_stream_entry(
 
     token = f"tg-{hashlib.sha256(telegram_url.encode('utf-8')).hexdigest()[:24]}"
     player_url = f"{base_url}/study/watch/{token}"
+    thumbnail_url = create_stream_thumbnail(
+        thumbnail_source_path,
+        token,
+        base_url,
+    )
     catalog_file = Path(get_catalog_path(catalog_path))
     catalog_file.parent.mkdir(parents=True, exist_ok=True)
     stamp = dt.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -499,7 +601,8 @@ def add_telegram_stream_entry(
         "token": token,
         "player_url": player_url,
         "stream_url": "",
-        "status": "pending",
+        "thumbnail_url": thumbnail_url,
+        "status": "approved",
     }
     if content_hash:
         entry["content_hash"] = content_hash
@@ -522,6 +625,7 @@ def add_telegram_stream_entry(
                         "token": existing.get("token", token),
                         "player_url": existing.get("player_url", player_url),
                         "telegram_url": existing.get("telegram_url", telegram_url),
+                        "thumbnail_url": existing.get("thumbnail_url", thumbnail_url),
                         "added": False,
                         "duplicate": True,
                     }
@@ -532,6 +636,7 @@ def add_telegram_stream_entry(
                     "token": existing.get("token", token),
                     "player_url": existing.get("player_url", player_url),
                     "telegram_url": existing.get("telegram_url", telegram_url),
+                    "thumbnail_url": existing.get("thumbnail_url", thumbnail_url),
                     "added": False,
                     "duplicate": True,
                 }
@@ -543,6 +648,7 @@ def add_telegram_stream_entry(
                     "token": existing.get("token", token),
                     "player_url": existing.get("player_url", player_url),
                     "telegram_url": telegram_url,
+                    "thumbnail_url": existing.get("thumbnail_url", thumbnail_url),
                     "added": False,
                     "duplicate": True,
                 }
@@ -572,6 +678,7 @@ def add_telegram_stream_entry(
         "token": token,
         "player_url": player_url,
         "telegram_url": telegram_url,
+        "thumbnail_url": thumbnail_url,
         "added": True,
         "duplicate": False,
     }
@@ -603,7 +710,7 @@ def add_youtube_catalog_entry(video_id, title, channel, base_url=None, catalog_p
         "token": token,
         "player_url": player_url,
         "stream_url": "",
-        "status": "pending",
+        "status": "approved",
         "folder": "YouTube",
     }
 

@@ -12,9 +12,6 @@ from media_links import (
 )
 from study import load_catalog_entries
 
-APPROVAL_STATUSES = {"pending", "approved", "rejected"}
-
-
 def _load_entries(catalog_path: Optional[str] = None) -> List[Dict[str, Any]]:
     return read_stream_entries(catalog_path)
 
@@ -85,7 +82,7 @@ _LOGIN_TEMPLATE = """
   color:inherit;background:#0b1423;font:inherit}button{margin-top:22px;border:0;background:#7cdebd;color:#082018;font-weight:750;cursor:pointer}
   .error{color:#ff9b9b}
 </style>
-<main><h1>StudyHub Admin</h1><p class="muted">Sign in to review and publish new videos.</p>
+<main><h1>StudyHub Admin</h1><p class="muted">Manage published videos and folders.</p>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <form method="post"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required>
 <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
@@ -108,7 +105,6 @@ def admin_dashboard_view():
     folders = sorted({str(entry.get("folder") or "General") for entry in entries})
     categories = sorted({str(entry.get("category") or "General") for entry in entries})
     for entry in entries:
-        entry.setdefault("status", "approved")
         entry.setdefault("title", "Untitled")
         entry.setdefault("category", "General")
         entry.setdefault("folder", "General")
@@ -118,7 +114,6 @@ def admin_dashboard_view():
         folders=folders,
         categories=categories,
         csrf_token=_csrf_token(),
-        pending_count=sum(entry["status"] == "pending" for entry in entries),
         storage=get_stream_storage_status(),
     )
 
@@ -126,7 +121,7 @@ def admin_dashboard_view():
 _DASHBOARD_TEMPLATE = """
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>StudyHub · Review queue</title>
+<title>StudyHub · Media library</title>
 <style>
   *{box-sizing:border-box}body{margin:0;color:#eaf1ff;background:#080e1a;font:14px/1.5 system-ui,sans-serif}
   a{color:#91d9ff;text-decoration:none}a:hover{text-decoration:underline}.shell{max-width:1280px;margin:auto;padding:26px 18px 60px}
@@ -134,7 +129,6 @@ _DASHBOARD_TEMPLATE = """
   h1{margin:0;font-size:clamp(24px,4vw,36px)}.muted{color:#9eafca}.count{margin:10px 0 22px}
   .entry{margin:14px 0;padding:18px;border:1px solid #223653;border-radius:18px;background:linear-gradient(145deg,#111d30,#0d1625)}
   .entry-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-  .badge{padding:4px 10px;border-radius:999px;background:#26344d;text-transform:capitalize}.pending{color:#ffd27c}.approved{color:#7ee2b6}.rejected{color:#ff9b9b}
   .meta{margin:6px 0 14px;overflow-wrap:anywhere}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
   label{display:grid;gap:5px;color:#b9c8df}input,textarea,select,button{width:100%;min-height:42px;padding:9px 11px;border:1px solid #304463;border-radius:9px;color:inherit;background:#0a1321;font:inherit}
   textarea{min-height:72px;resize:vertical}.buttons{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.buttons button,.buttons a{width:auto;min-height:40px;padding:8px 13px;border:0;border-radius:9px;background:#79dfbd;color:#071b17;font-weight:700;cursor:pointer}
@@ -149,8 +143,8 @@ _DASHBOARD_TEMPLATE = """
   @media(max-width:600px){.shell{padding:18px 12px 42px}.entry{padding:14px}}
 </style>
 <main class="shell">
-  <header><div><h1>Review queue</h1><div class="muted">Manage generated links before they reach the public library.</div></div><a href="/admin/logout">Sign out</a></header>
-  <div class="count"><span class="badge pending">{{ pending_count }} pending</span><span class="muted"> · {{ entries|length }} total links</span></div>
+  <header><div><h1>Media library</h1><div class="muted">Generated videos are published automatically. Organize videos into folders and edit their details here.</div></div><a href="/admin/logout">Sign out</a></header>
+  <div class="count muted">{{ entries|length }} total videos</div>
   <section class="storage{% if storage.warning %} warning{% endif %}" aria-label="Persistent storage usage">
     <strong>Storage: {{ storage.used_mb }} MB / {{ storage.limit_mb }} MB ({{ storage.usage_percent }}%)</strong>
     {% if storage.warning %}<div role="alert">Warning: storage is nearly full. Remove unused media or increase the configured storage limit.</div>{% endif %}
@@ -159,7 +153,8 @@ _DASHBOARD_TEMPLATE = """
   {% if entries %}
     {% for entry in entries %}
       <article class="entry">
-        <div class="entry-head"><strong>{{ entry.title or 'Untitled' }}</strong><span class="badge {{ entry.status }}">{{ entry.status }}</span></div>
+        <div class="entry-head"><strong>{{ entry.title or 'Untitled' }}</strong></div>
+        {% if entry.thumbnail_url %}<img src="{{ entry.thumbnail_url }}" alt="Thumbnail for {{ entry.title or 'video' }}" loading="lazy" style="width:min(100%,320px);aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin-bottom:12px">{% endif %}
         <div class="meta muted">
           Generated: {{ entry.timestamp or entry.date or 'Unknown' }} ·
           Category: {{ entry.category or 'General' }} · Folder: {{ entry.folder or 'General' }}<br>
@@ -172,11 +167,6 @@ _DASHBOARD_TEMPLATE = """
             <label>Subject<input name="subject" maxlength="100" value="{{ entry.subject or 'General' }}" required></label>
             <label>Category<input name="category" maxlength="100" list="category-list" value="{{ entry.category or 'General' }}" required></label>
             <label>Folder<input name="folder" maxlength="100" list="folder-list" value="{{ entry.folder or 'General' }}" required></label>
-            <label>Publication status<select name="status">
-              {% for status in ('pending','approved','rejected') %}
-                <option value="{{ status }}" {% if entry.status == status %}selected{% endif %}>{{ status|capitalize }}</option>
-              {% endfor %}
-            </select></label>
             <label class="check">Featured<input type="checkbox" name="featured" value="1" {% if entry.featured %}checked{% endif %}></label>
             <label class="check">Trending<input type="checkbox" name="trending" value="1" {% if entry.trending %}checked{% endif %}></label>
             <label style="grid-column:1/-1">Description<textarea name="description" maxlength="2000">{{ entry.description or '' }}</textarea></label>
@@ -201,9 +191,6 @@ _DASHBOARD_TEMPLATE = """
 
 def admin_update_entry_view(token):
     _require_admin_post()
-    status = (request.form.get("status") or "pending").strip().lower()
-    if status not in APPROVAL_STATUSES:
-        abort(400, description="Unknown publication status.")
 
     def update(entries):
         entry = next((item for item in entries if str(item.get("token")) == str(token)), None)
@@ -214,7 +201,7 @@ def admin_update_entry_view(token):
         entry["subject"] = (request.form.get("subject") or "General").strip()[:100] or "General"
         entry["category"] = (request.form.get("category") or "General").strip()[:100] or "General"
         entry["folder"] = (request.form.get("folder") or "General").strip()[:100] or "General"
-        entry["status"] = status
+        entry["status"] = "approved"
         entry["featured"] = request.form.get("featured") == "1"
         entry["trending"] = request.form.get("trending") == "1"
 

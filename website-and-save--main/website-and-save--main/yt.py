@@ -230,10 +230,10 @@ async def _publish_youtube_embed(message, video_id):
     title = html.escape(str(metadata.get("title") or "YouTube video")[:300])
     author = html.escape(str(metadata.get("author_name") or "YouTube channel")[:150])
     await message.reply_text(
-        f"⏳ <b>YouTube video admin approval ke liye bhej diya</b>\n\n"
+        f"✅ <b>YouTube video website par publish ho gaya</b>\n\n"
         f"🎬 {title}\n👤 {author}\n\n"
         f"Website: {html.escape(result['player_url'])}\n"
-        f"Approve hone ke baad hi public YouTube folder mein dikhega. Original video YouTube par hi play hoga; bot video download ya re-upload nahi karta."
+        f"Video ab YouTube folder mein dikh raha hai. Original video YouTube par hi play hoga; bot video download ya re-upload nahi karta."
         + ("" if result["added"] else "\n\nYe video pehle se catalog mein tha."),
         reply_markup=InlineKeyboardMarkup(
             [[InlineKeyboardButton("▶ Website par dekhein", url=result["player_url"])]]

@@ -105,7 +105,7 @@ def test_website_link_response_never_uses_the_old_telegram_stream_message():
         }
     )
 
-    assert "⏳ **Link sent for admin approval**" in text
+    assert "✅ **Video is live on the website**" in text
     assert "https://example.com/study/watch/tg-token" in text
     assert "Direct link:" not in text
     assert "https://t.me/" not in text
@@ -453,7 +453,7 @@ def test_stream_link_sender_returns_only_the_website_player_link(monkeypatch):
     asyncio.run(stream_module.send_stream_link(123, IncomingMessage()))
 
     assert len(sent) == 1
-    assert "⏳ **Link sent for admin approval**" in edited[-1]
+    assert "✅ **Video is live on the website**" in edited[-1]
     assert "https://example.com/study/watch/tg-player" in edited[-1]
     assert "Direct link:" not in edited[-1]
     assert "https://t.me/" not in edited[-1]
