@@ -200,6 +200,8 @@ def test_player_page_offers_1080p_and_extended_playback_controls(monkeypatch):
     assert "seekBy(-10)" in page
     assert "seekBy(10)" in page
     assert "setPositionState" in page
+    assert "const canTranscode = true" in page
+    assert "Trying a compatible version" in page
     assert "Made by Rk" in page
 
 

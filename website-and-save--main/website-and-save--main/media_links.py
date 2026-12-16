@@ -1,5 +1,6 @@
 import json
 import hashlib
+import ipaddress
 import logging
 import os
 import re
@@ -216,10 +217,34 @@ def get_public_base_url(base_url=None):
             "APP_URL",
             "BASE_URL",
         )
-        value = next(
-            (candidate for name in env_names if (candidate := os.environ.get(name, "").strip())),
-            "https://website-and-save-production-a359f624.up.railway.app",
-        )
+        value = ""
+        for name in env_names:
+            candidate = os.environ.get(name, "").strip()
+            if not candidate:
+                continue
+            if not candidate.startswith(("http://", "https://")):
+                candidate = f"https://{candidate}"
+            try:
+                parsed = urlparse(candidate)
+            except ValueError:
+                continue
+            hostname = (parsed.hostname or "").lower()
+            if (
+                parsed.scheme not in {"http", "https"}
+                or not hostname
+                or hostname in {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
+                or hostname.endswith((".local", ".internal", ".railway.internal"))
+            ):
+                continue
+            try:
+                if not ipaddress.ip_address(hostname).is_global:
+                    continue
+            except ValueError:
+                pass
+            value = candidate
+            break
+        if not value:
+            value = "https://website-and-save-production-a359f624.up.railway.app"
 
     if value:
         if not value.startswith(("http://", "https://")):

@@ -1008,6 +1008,13 @@ def player_page(token):
         abort(404)
 
     base_url = get_public_base_url()
+    can_transcode = Path(entry["file_path"]).suffix.lower() in {
+        ".mp4",
+        ".m4v",
+        ".mov",
+        ".mkv",
+        ".webm",
+    }
     stream_url = f"{base_url}/stream/{token}"
     player_url = f"{base_url}/player/{token}"
     quality_urls = {
@@ -1115,11 +1122,13 @@ def player_page(token):
               const mediaTitle = {{ title|tojson }};
               const mediaSubject = {{ subject|tojson }};
               const qualityUrls = {{ quality_urls|tojson }};
+              const canTranscode = {{ can_transcode|tojson }};
               const qualitySelect = document.getElementById('quality');
               const speedSelect = document.getElementById('speed');
               const status = document.getElementById('status');
               const seek = document.getElementById('seek');
               let selectedQuality = 'auto';
+              let compatibilityFallbackAttempted = false;
               let seeking = false;
               function autoQuality() {
                 const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -1206,7 +1215,22 @@ def player_page(token):
                 document.getElementById('play').textContent = 'Play';
                 if (navigator.mediaSession) navigator.mediaSession.playbackState = 'paused';
               });
-              video.addEventListener('error', () => { status.textContent = 'Playback failed. Try Original quality or open the direct stream in VLC/MX Player.'; });
+              video.addEventListener('error', () => {
+                const errorCode = video.error && video.error.code;
+                if (canTranscode && selectedQuality === 'original' && !compatibilityFallbackAttempted &&
+                    (errorCode === MediaError.MEDIA_ERR_DECODE ||
+                     errorCode === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED)) {
+                  compatibilityFallbackAttempted = true;
+                  qualitySelect.value = 'auto';
+                  status.textContent = 'Original format is not browser-compatible. Trying a compatible version…';
+                  setQuality('auto');
+                  video.addEventListener('loadedmetadata', () => {
+                    video.play().catch(() => { status.textContent = 'Compatible version ready. Press Play to start.'; });
+                  }, {once:true});
+                  return;
+                }
+                status.textContent = 'Playback failed. Try another quality or open the direct stream in VLC/MX Player.';
+              });
               seek.addEventListener('input', () => { seeking = true; document.getElementById('current').textContent = formatTime(Number(seek.value) / 1000 * video.duration); });
               seek.addEventListener('change', () => { if (Number.isFinite(video.duration)) video.currentTime = Number(seek.value) / 1000 * video.duration; seeking = false; });
               document.getElementById('play').addEventListener('click', () => video.paused ? video.play().catch(() => {}) : video.pause());
@@ -1274,6 +1298,7 @@ def player_page(token):
         stream_url=stream_url,
         player_url=player_url,
         quality_urls=quality_urls,
+        can_transcode=can_transcode,
         vlc_intent=vlc_intent,
         mx_intent=mx_intent,
     )

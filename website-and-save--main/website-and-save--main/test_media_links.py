@@ -249,6 +249,20 @@ def test_public_base_url_detection(monkeypatch):
     assert is_public_base_url_configured() is True
 
 
+def test_public_base_url_skips_local_override_for_railway_domain(monkeypatch):
+    monkeypatch.setenv("PUBLIC_BASE_URL", "http://127.0.0.1:8080")
+    monkeypatch.setenv(
+        "RAILWAY_PUBLIC_DOMAIN",
+        "website-and-save-production-6cc96e47.up.railway.app",
+    )
+
+    assert (
+        get_public_base_url()
+        == "https://website-and-save-production-6cc96e47.up.railway.app"
+    )
+    assert is_public_base_url_configured() is True
+
+
 def test_public_base_url_uses_railway_website_url_without_a_port(monkeypatch):
     for name in (
         "PUBLIC_BASE_URL",
