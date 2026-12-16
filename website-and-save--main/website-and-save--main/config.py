@@ -17,10 +17,10 @@ LOG_GROUP = -1005121908460
 CLONE_LOG_CHANNEL = -1003886456761
 # Optional YouTube Data API v3 key for /yt search; URL previews work without it.
 YOUTUBE_API_KEY = os.environ.get("YOUTUBE_API_KEY", "").strip()
-# Public channel where cloned media is also posted so users get an
-# MX Player / VLC streamable link (t.me/Link09660/MSGID)
-STREAM_CHANNEL = -1004332477626
-STREAM_CHANNEL_USERNAME = "Link09660"
+# Public channel where cloned media is also posted for Telegram streaming.
+STREAM_CHANNEL = int(
+    os.environ.get("STREAM_CHANNEL_ID", "").strip() or -1004332477626
+)
 # Owner(s) of the bot. Keep as a list for filters.user compatibility.
 OWNER_ID = [8552899459]
 

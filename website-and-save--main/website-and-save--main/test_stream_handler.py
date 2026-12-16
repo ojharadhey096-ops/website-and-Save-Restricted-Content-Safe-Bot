@@ -119,6 +119,39 @@ def test_link_failure_message_includes_the_actual_reason():
     assert "PUBLIC_BASE_URL" in text
 
 
+def test_stream_link_uses_resolved_channel_username(monkeypatch):
+    class WorkerManager:
+        async def run_upload(self, operation):
+            return await operation()
+
+    class IncomingMessage:
+        async def copy(self, _chat_id):
+            return type(
+                "PostedMessage",
+                (),
+                {
+                    "id": 99,
+                    "chat": type("Chat", (), {"username": "current_channel"})(),
+                },
+            )()
+
+        async def forward(self, _chat_id):
+            raise AssertionError("A successful channel copy should not be forwarded.")
+
+    monkeypatch.setattr(
+        stream_module,
+        "get_worker_manager",
+        lambda: WorkerManager(),
+    )
+
+    result = asyncio.run(stream_module.post_to_stream_channel(IncomingMessage()))
+
+    assert result == {
+        "link": "https://t.me/current_channel/99",
+        "embed": "https://t.me/current_channel/99?embed=1",
+    }
+
+
 def test_large_media_uses_public_channel_fallback(tmp_path, monkeypatch):
     media_file = tmp_path / "large.mp4"
     media_file.write_bytes(b"large")

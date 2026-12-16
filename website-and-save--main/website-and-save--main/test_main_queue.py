@@ -88,6 +88,42 @@ def test_batch_no_uses_configured_default_destination(monkeypatch):
     assert manager.submissions[0][2]["destination_chat_id"] == destination_id
 
 
+def test_duplicate_batch_update_is_ignored_while_first_request_waits(monkeypatch):
+    message = FakeMessage("/batch")
+    prompt_started = asyncio.Event()
+    continue_prompt = asyncio.Event()
+    questions = []
+    sent_messages = []
+
+    async def ask(_chat_id, text, **_kwargs):
+        questions.append(text)
+        prompt_started.set()
+        await continue_prompt.wait()
+        return SimpleNamespace(text="not a Telegram link")
+
+    async def send_message(_chat_id, text):
+        sent_messages.append(text)
+        return FakeStatusMessage()
+
+    monkeypatch.setattr(bot_main, "get_link", lambda _link: None)
+    monkeypatch.setattr(bot_main.app, "ask", ask)
+    monkeypatch.setattr(bot_main.app, "send_message", send_message)
+
+    async def run_requests():
+        first_request = asyncio.create_task(bot_main.batch_link(None, message))
+        await prompt_started.wait()
+        await bot_main.batch_link(None, message)
+        continue_prompt.set()
+        await first_request
+
+    asyncio.run(run_requests())
+
+    assert questions == ["Please send the start link."]
+    assert sent_messages == [
+        "Invalid start link format. Please send a valid Telegram message link."
+    ]
+
+
 def test_batch_yes_verifies_destination_and_confirms_forum_topic(monkeypatch):
     manager = FakeWorkerManager()
     message = FakeMessage("/batch https://t.me/source/10 https://t.me/source/11")

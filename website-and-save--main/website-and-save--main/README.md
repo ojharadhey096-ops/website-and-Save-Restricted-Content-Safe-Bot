@@ -40,8 +40,11 @@ as well as the website if they are separate services, then redeploy. The Flask s
 Railway's `PORT` value and defaults to port
 `8080` when it is not supplied. Cached media files are stored separately
 from their JSON catalog records. If downloading or caching fails, the bot tries posting to the
-public stream channel; the bot needs permission to post there. Duplicate uploads return their
-existing link instead of adding another catalog item.
+public stream channel; set `STREAM_CHANNEL_ID` to that channel's numeric ID if it differs from the
+default. The bot must be a channel administrator with permission to post there. The username on
+generated Telegram links is read from the resolved channel, so links do not depend on a stale
+hard-coded username. Duplicate uploads return their existing link instead of adding another catalog
+item.
 
 For Railway persistent storage, mount the volume at `/app/data` and set
 `STREAM_DATA_DIR=/app/data`. The app stores `stream_catalog.json` and `stream_links.txt` as

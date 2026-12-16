@@ -14,7 +14,7 @@ from datetime import datetime
 from pyrogram import filters
 from safe_repo import app
 from safe_repo.core.func import new_progress_session, progress_bar
-from config import STREAM_CHANNEL, STREAM_CHANNEL_USERNAME, CLONE_LOG_CHANNEL
+from config import STREAM_CHANNEL, CLONE_LOG_CHANNEL
 from safe_repo.core.media_links import (
     add_telegram_stream_entry,
     append_stream_link,
@@ -317,7 +317,17 @@ async def post_to_stream_channel(message):
         msg_id = getattr(forwarded, "id", None)
         if msg_id is None:
             return None
-        base = f"https://t.me/{STREAM_CHANNEL_USERNAME}/{msg_id}"
+        channel_username = getattr(getattr(forwarded, "chat", None), "username", None)
+        if not channel_username:
+            channel = await app.get_chat(STREAM_CHANNEL)
+            channel_username = getattr(channel, "username", None)
+        if not channel_username:
+            logger.error(
+                "Stream channel %s has no public username; configure a public stream channel.",
+                STREAM_CHANNEL,
+            )
+            return None
+        base = f"https://t.me/{channel_username}/{msg_id}"
         return {
             "link": base,
             "embed": base + "?embed=1",
@@ -395,10 +405,10 @@ async def build_public_stream_link(message, media_file=None, folder_override=Non
     if cache_error:
         raise RuntimeError(
             f"{cache_error} Telegram-channel fallback also failed. "
-            f"Check bot posting access in @{STREAM_CHANNEL_USERNAME}."
+            f"Check bot posting access in the configured stream channel ({STREAM_CHANNEL})."
         )
     raise RuntimeError(
-        f"Could not post this media to @{STREAM_CHANNEL_USERNAME}. "
+        f"Could not post this media to the configured stream channel ({STREAM_CHANNEL}). "
         "Check that the bot is an administrator with posting permission."
     )
 

@@ -632,8 +632,24 @@ async def callback_query_handler(_, callback_query):
         await callback_query.message.reply_text(f"⚠️ Could not update that setting: {error}")
 
 
+_BATCH_REQUESTS_IN_PROGRESS = set()
+
+
 @app.on_message(filters.command("batch"))
 async def batch_link(_, message):
+    request_key = (message.chat.id, message.id)
+    if request_key in _BATCH_REQUESTS_IN_PROGRESS:
+        logger.info("Ignoring duplicate /batch update for message %s", message.id)
+        return
+
+    _BATCH_REQUESTS_IN_PROGRESS.add(request_key)
+    try:
+        await _batch_link(_, message)
+    finally:
+        _BATCH_REQUESTS_IN_PROGRESS.discard(request_key)
+
+
+async def _batch_link(_, message):
     if not message.from_user or message.chat.id != message.from_user.id:
         await message.reply_text("Please run /batch in a private chat with the bot.")
         return
