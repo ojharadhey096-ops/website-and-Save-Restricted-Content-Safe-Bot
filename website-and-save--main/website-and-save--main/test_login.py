@@ -1,6 +1,9 @@
 import asyncio
 from types import SimpleNamespace
 
+from pyrogram import filters
+
+from safe_repo.core import workers
 import safe_repo.modules.login as login
 
 
@@ -18,6 +21,7 @@ class FakeMessage:
         self.id = 50
         self.from_user = SimpleNamespace(id=123)
         self.chat = SimpleNamespace(id=123)
+        self.command = ["login"]
         self.replies = []
 
     async def reply_text(self, text):
@@ -46,6 +50,12 @@ class FakeTelegramClient:
         raise login.PhoneNumberInvalid
 
 
+def test_command_guard_extracts_combined_command_filter():
+    command_filter = filters.command("queue") & filters.private
+
+    assert workers._command_names_from_filter(command_filter) == {"queue"}
+
+
 def test_duplicate_login_update_is_processed_once(monkeypatch):
     manager = FakeWorkerManager()
     client = FakeClient()
@@ -54,7 +64,7 @@ def test_duplicate_login_update_is_processed_once(monkeypatch):
     async def subscribe(_client, _message):
         return 0
 
-    monkeypatch.setattr(login, "get_worker_manager", lambda: manager)
+    monkeypatch.setattr(workers, "get_worker_manager", lambda: manager)
     monkeypatch.setattr(login, "subscribe", subscribe)
     monkeypatch.setattr(login, "Client", FakeTelegramClient)
 

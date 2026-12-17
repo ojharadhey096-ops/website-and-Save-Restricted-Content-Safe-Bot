@@ -1,4 +1,5 @@
 import asyncio
+import functools
 import json
 import logging
 import os
@@ -13,6 +14,75 @@ logger = logging.getLogger(__name__)
 
 QueueHandler = Callable[[dict[str, Any]], Awaitable[None]]
 _handlers: dict[str, QueueHandler] = {}
+
+
+def _command_names_from_filter(filter_object: Any) -> set[str]:
+    commands = getattr(filter_object, "commands", None)
+    if commands:
+        return {str(command).lower() for command in commands}
+
+    names: set[str] = set()
+    for attribute in ("base", "other"):
+        nested = getattr(filter_object, attribute, None)
+        if nested is not None:
+            names.update(_command_names_from_filter(nested))
+    return names
+
+
+def install_command_dedup(app: Any) -> None:
+    """Claim each command update once before invoking command handlers."""
+    original_on_message = app.on_message
+
+    def on_message(filters=None, group=0):
+        command_names = _command_names_from_filter(filters)
+
+        def decorator(func):
+            if not command_names:
+                return original_on_message(filters=filters, group=group)(func)
+
+            @functools.wraps(func)
+            async def guarded(client, message):
+                command = (getattr(message, "command", None) or [None])[0]
+                command_name = str(command or "").lower()
+                if command_name not in command_names:
+                    return await func(client, message)
+
+                chat = getattr(message, "chat", None)
+                chat_id = getattr(chat, "id", None)
+                message_id = getattr(message, "id", None)
+                if chat_id is None or message_id is None:
+                    return await func(client, message)
+
+                try:
+                    claimed = await get_worker_manager().claim_command_update(
+                        command_name,
+                        chat_id,
+                        message_id,
+                    )
+                except Exception:
+                    logger.exception(
+                        "Could not claim /%s update for chat %s message %s",
+                        command_name,
+                        chat_id,
+                        message_id,
+                    )
+                    return await func(client, message)
+
+                if not claimed:
+                    logger.info(
+                        "Ignoring duplicate /%s update for chat %s message %s",
+                        command_name,
+                        chat_id,
+                        message_id,
+                    )
+                    return None
+                return await func(client, message)
+
+            return original_on_message(filters=filters, group=group)(guarded)
+
+        return decorator
+
+    app.on_message = on_message
 
 
 def register_handler(name: str, handler: QueueHandler) -> None:

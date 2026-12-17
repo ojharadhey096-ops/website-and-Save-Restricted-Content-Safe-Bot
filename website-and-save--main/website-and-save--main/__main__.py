@@ -67,6 +67,8 @@ async def safe_repo_boot():
             asyncio.create_task(keep_alive_task(), name="keep-alive"),
         ]
 
+        await start_workers()
+
         # Start the Pyrogram client
         # Handle 409 Conflict: if another instance is logged in with the same
         # bot token, Telegram rejects the new login. We terminate the other
@@ -89,8 +91,6 @@ async def safe_repo_boot():
                 raise
         logger.info("Bot client started successfully")
         app_started = True
-        await start_workers()
-        
         # Send bot start notification
         try:
             await app.send_message(

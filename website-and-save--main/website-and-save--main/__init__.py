@@ -42,6 +42,9 @@ if not hasattr(__import__(__name__), 'app'):
         ListenerTypes.CALLBACK_QUERY: []
     }
 
+    from safe_repo.core.workers import install_command_dedup
+    install_command_dedup(app)
+
 
 async def restrict_bot():
     global BOT_ID, BOT_NAME, BOT_USERNAME
