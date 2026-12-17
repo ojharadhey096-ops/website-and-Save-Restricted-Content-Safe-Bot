@@ -1,0 +1,72 @@
+import asyncio
+from types import SimpleNamespace
+
+import safe_repo.modules.login as login
+
+
+class FakeWorkerManager:
+    def __init__(self):
+        self.claims = []
+
+    async def claim_command_update(self, command, chat_id, message_id):
+        self.claims.append((command, chat_id, message_id))
+        return len(self.claims) == 1
+
+
+class FakeMessage:
+    def __init__(self):
+        self.id = 50
+        self.from_user = SimpleNamespace(id=123)
+        self.chat = SimpleNamespace(id=123)
+        self.replies = []
+
+    async def reply_text(self, text):
+        self.replies.append(text)
+
+
+class FakeClient:
+    def __init__(self):
+        self.ask_calls = 0
+
+    async def ask(self, _chat_id, _text, **_kwargs):
+        self.ask_calls += 1
+        return SimpleNamespace(text="invalid")
+
+
+class FakeTelegramClient:
+    is_connected = False
+
+    def __init__(self, *_args):
+        pass
+
+    async def connect(self):
+        pass
+
+    async def send_code(self, _phone_number):
+        raise login.PhoneNumberInvalid
+
+
+def test_duplicate_login_update_is_processed_once(monkeypatch):
+    manager = FakeWorkerManager()
+    client = FakeClient()
+    message = FakeMessage()
+
+    async def subscribe(_client, _message):
+        return 0
+
+    monkeypatch.setattr(login, "get_worker_manager", lambda: manager)
+    monkeypatch.setattr(login, "subscribe", subscribe)
+    monkeypatch.setattr(login, "Client", FakeTelegramClient)
+
+    asyncio.run(login.generate_session(client, message))
+    asyncio.run(login.generate_session(client, message))
+
+    assert manager.claims == [
+        ("login", 123, 50),
+        ("login", 123, 50),
+    ]
+    assert client.ask_calls == 1
+    assert message.replies == [
+        "📲 Sending OTP...",
+        "❌ Invalid phone number. Include the country code, for example +1...",
+    ]

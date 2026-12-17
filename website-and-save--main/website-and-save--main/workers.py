@@ -3,8 +3,9 @@ import json
 import logging
 import os
 import sqlite3
+import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
@@ -56,6 +57,14 @@ class SQLiteTaskStore:
                 "CREATE INDEX IF NOT EXISTS background_tasks_ready "
                 "ON background_tasks(queue, status, created_at)"
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS command_claims (
+                    key TEXT PRIMARY KEY,
+                    expires_at REAL NOT NULL
+                )
+                """
+            )
             # A single Railway bot instance owns this local queue database.
             connection.execute(
                 "UPDATE background_tasks SET status='pending', updated_at=? "
@@ -74,6 +83,19 @@ class SQLiteTaskStore:
                 """,
                 (task_id, queue, handler, json.dumps(payload), now, now),
             )
+
+    def claim_command_update(self, key: str, ttl_seconds: int) -> bool:
+        now = time.time()
+        with self._connect() as connection:
+            connection.execute(
+                "DELETE FROM command_claims WHERE expires_at <= ?",
+                (now,),
+            )
+            result = connection.execute(
+                "INSERT OR IGNORE INTO command_claims (key, expires_at) VALUES (?, ?)",
+                (key, now + ttl_seconds),
+            )
+            return result.rowcount == 1
 
     def claim(self, queue: str) -> dict[str, Any] | None:
         with self._connect() as connection:
@@ -218,6 +240,8 @@ class MongoTaskStore:
     async def initialize(self) -> None:
         await self.client.admin.command("ping")
         await self.collection.create_index([("queue", 1), ("status", 1), ("created_at", 1)])
+        self.command_claims = self.client[self.collection.database.name]["command_claims"]
+        await self.command_claims.create_index("expires_at", expireAfterSeconds=0)
         await self.collection.update_many(
             {"status": "running"},
             {"$set": {"status": "pending", "updated_at": _utc_now()}},
@@ -237,6 +261,22 @@ class MongoTaskStore:
                 "updated_at": _utc_now(),
             }
         )
+
+    async def claim_command_update(self, key: str, ttl_seconds: int) -> bool:
+        from pymongo.errors import DuplicateKeyError
+
+        now = datetime.now(timezone.utc)
+        await self.command_claims.delete_many({"expires_at": {"$lte": now}})
+        try:
+            await self.command_claims.insert_one(
+                {
+                    "_id": key,
+                    "expires_at": now + timedelta(seconds=ttl_seconds),
+                }
+            )
+        except DuplicateKeyError:
+            return False
+        return True
 
     async def claim(self, queue: str) -> dict[str, Any] | None:
         from pymongo import ReturnDocument
@@ -431,6 +471,17 @@ class BackgroundWorkers:
         await self._call_store("enqueue", queue, handler, serialized_payload, task_id)
         self._wakeups[queue].set()
         return task_id
+
+    async def claim_command_update(
+        self,
+        command: str,
+        chat_id: int,
+        message_id: int,
+    ) -> bool:
+        if self._store is None:
+            raise RuntimeError("Background workers have not been started.")
+        key = f"{command}:{chat_id}:{message_id}"
+        return await self._call_store("claim_command_update", key, 86400)
 
     async def run_upload(self, operation: Callable[[], Awaitable[Any]]) -> Any:
         return await self._run_transfer("uploads", operation)

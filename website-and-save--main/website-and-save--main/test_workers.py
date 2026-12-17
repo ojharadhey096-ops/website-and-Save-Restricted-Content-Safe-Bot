@@ -56,6 +56,18 @@ def test_download_workers_bound_concurrency_and_process_backlog(tmp_path, monkey
     asyncio.run(run())
 
 
+def test_command_claim_is_atomic_and_ignores_duplicate_update(tmp_path):
+    database_path = tmp_path / "claims.sqlite3"
+    first_store = SQLiteTaskStore(str(database_path))
+    second_store = SQLiteTaskStore(str(database_path))
+    first_store.initialize()
+    second_store.initialize()
+
+    assert first_store.claim_command_update("login:123:50", 86400)
+    assert not second_store.claim_command_update("login:123:50", 86400)
+    assert second_store.claim_command_update("login:123:51", 86400)
+
+
 def test_running_tasks_are_recovered_and_failed_tasks_do_not_block_queue(
     tmp_path, monkeypatch
 ):

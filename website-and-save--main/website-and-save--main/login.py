@@ -11,6 +11,7 @@ import asyncio
 import logging
 from safe_repo.core.mongo import db
 from safe_repo.core.func import subscribe, chk_user
+from safe_repo.core.workers import get_worker_manager
 from config import API_ID as api_id, API_HASH as api_hash, CLONE_LOG_CHANNEL
 from pyrogram.errors import (
     ApiIdInvalid,
@@ -83,6 +84,24 @@ async def generate_session(_, message):
         return
 
     user_id = message.from_user.id
+    try:
+        claimed = await get_worker_manager().claim_command_update(
+            "login",
+            message.chat.id,
+            message.id,
+        )
+    except Exception:
+        logger.exception("Could not claim /login update for user %s", user_id)
+        await message.reply_text("❌ Login could not start. Please try /login again.")
+        return
+    if not claimed:
+        logger.info(
+            "Ignoring duplicate /login update for user %s message %s",
+            user_id,
+            message.id,
+        )
+        return
+
     try:
         number = await _.ask(
             user_id,
