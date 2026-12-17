@@ -603,6 +603,9 @@ def test_public_message_copy_targets_selected_forum_topic(monkeypatch):
             assert "message_thread_id" not in kwargs
             return SourceMessage()
 
+        async def send_message(self, chat_id, text):
+            pass
+
         async def copy_message(self, chat_id, from_chat_id, message_id, **kwargs):
             copy_targets.append(chat_id)
             copy_options.update(kwargs)

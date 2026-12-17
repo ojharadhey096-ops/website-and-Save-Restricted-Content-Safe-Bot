@@ -1,6 +1,7 @@
 import os
 import time
 import threading
+import fcntl
 import mimetypes
 import re
 import shutil
@@ -46,6 +47,7 @@ APP_URL = None
 BOT_PROCESS = None
 BOT_LAST_EXIT = None
 BOT_SHUTDOWN = threading.Event()
+BOT_LOCK_FILE = "/tmp/safe_repo_bot.lock"
 
 
 def auto_ping():
@@ -1304,6 +1306,26 @@ def player_page(token):
     )
 
 
+def _acquire_bot_lock(lock_file):
+    """Acquire a process-local OS lock without a check/write race."""
+    fd = os.open(lock_file, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        return None
+
+    os.ftruncate(fd, 0)
+    os.lseek(fd, 0, os.SEEK_SET)
+    os.write(fd, str(os.getpid()).encode())
+    return fd
+
+
+def _release_bot_lock(fd):
+    fcntl.flock(fd, fcntl.LOCK_UN)
+    os.close(fd)
+
+
 def start_bot_process():
     """Start the safe_repo bot.
 
@@ -1321,35 +1343,13 @@ def start_bot_process():
     import os
     global BOT_PROCESS, BOT_LAST_EXIT
 
-    lock_file = "/tmp/safe_repo_bot.lock"
-
-    # If a bot process is already running (lock file with a live PID), do not
-    # spawn a second one.
-    if os.path.exists(lock_file):
-        try:
-            with open(lock_file) as f:
-                old_pid = int(f.read().strip())
-            # Check if that PID is still alive (works without pgrep)
-            os.kill(old_pid, 0)
-            print(f"safe_repo bot already running (pid {old_pid}); "
-                  "not starting a duplicate.")
-            return
-        except (ValueError, ProcessLookupError, PermissionError):
-            # Stale lock file - remove it and continue
-            try:
-                os.remove(lock_file)
-            except Exception:
-                pass
-        except Exception:
-            try:
-                os.remove(lock_file)
-            except Exception:
-                pass
-
+    lock_file = BOT_LOCK_FILE
+    lock_fd = None
     try:
-        # Write our PID to the lock file
-        with open(lock_file, "w") as f:
-            f.write(str(os.getpid()))
+        lock_fd = _acquire_bot_lock(lock_file)
+        if lock_fd is None:
+            print("safe_repo bot already running; not starting a duplicate.")
+            return
 
         restart_delay = 2
         while not BOT_SHUTDOWN.is_set():
@@ -1376,12 +1376,8 @@ def start_bot_process():
         print(f"safe_repo launcher error: {e}")
     finally:
         BOT_PROCESS = None
-        # Clean up lock file on exit
-        try:
-            if os.path.exists(lock_file):
-                os.remove(lock_file)
-        except Exception:
-            pass
+        if lock_fd is not None:
+            _release_bot_lock(lock_fd)
 
 
 def stop_bot_process():

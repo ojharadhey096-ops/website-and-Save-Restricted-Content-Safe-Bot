@@ -841,6 +841,22 @@ async def _batch_link(_, message):
                     )
                     if topic_found is not None:
                         destination_folder = str(getattr(topic_found, "title", "") or "").strip()
+                    else:
+                        try:
+                            topic_found = await _get_forum_topic(
+                                target_chat.id,
+                                destination_thread_id,
+                            )
+                        except Exception:
+                            logger.exception(
+                                "Could not verify forum topic %s in destination %s",
+                                destination_thread_id,
+                                target_chat.id,
+                            )
+                        if topic_found is not None:
+                            destination_folder = str(
+                                getattr(topic_found, "title", "") or ""
+                            ).strip()
                 # If forum_topics is None/empty, still proceed with the provided topic ID
 
             elif forum_topics:

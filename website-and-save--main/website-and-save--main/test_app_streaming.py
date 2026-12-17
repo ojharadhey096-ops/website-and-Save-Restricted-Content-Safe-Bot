@@ -1,9 +1,38 @@
 import json
 import os
 import re
+import threading
 
 import app as app_module
 from app import app, build_stream_response
+
+
+def test_bot_lock_allows_only_one_concurrent_launcher(tmp_path):
+    lock_file = str(tmp_path / "safe_repo_bot.lock")
+    thread_count = 8
+    barrier = threading.Barrier(thread_count)
+    acquired = []
+
+    def attempt_lock():
+        barrier.wait()
+        acquired.append(app_module._acquire_bot_lock(lock_file))
+
+    threads = [
+        threading.Thread(target=attempt_lock)
+        for _ in range(thread_count)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    lock_fds = [fd for fd in acquired if fd is not None]
+    assert len(lock_fds) == 1
+
+    app_module._release_bot_lock(lock_fds[0])
+    next_lock_fd = app_module._acquire_bot_lock(lock_file)
+    assert next_lock_fd is not None
+    app_module._release_bot_lock(next_lock_fd)
 
 
 def test_build_stream_response_uses_inline_video_mimetype(tmp_path):

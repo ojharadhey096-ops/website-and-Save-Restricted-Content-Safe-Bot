@@ -83,7 +83,7 @@ def test_home_route_renders_filtered_catalog_for_subject_date_queries(monkeypatc
 
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert "Showing results for" in html
+    assert "फ़िल्टर किए गए परिणाम" in html
     assert "Physics" in html
     assert "Alpha" in html
 
