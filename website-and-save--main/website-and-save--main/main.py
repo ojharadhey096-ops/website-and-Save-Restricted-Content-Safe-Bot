@@ -31,7 +31,7 @@ from safe_repo.core.get_func import (
     set_rename_command,
 )
 from safe_repo.core.func import *
-from safe_repo.core.func import parse_telegram_link, set_progress_sticker_file_id
+from safe_repo.core.func import parse_telegram_link, set_progress_sticker_file_id, get_deathnote_sticker_cache, fetch_deathnote_sticker_set
 from safe_repo.core.mongo import db
 from pyrogram.errors import FloodWait, SessionRevoked, AuthKeyDuplicated, AuthKeyUnregistered, MessageIdInvalid
 from safe_repo.core import script
@@ -111,6 +111,109 @@ async def set_progress_sticker(_, message):
         "✅ Animated progress sticker saved. It will appear under transfer progress "
         "messages and will be removed when the transfer completes."
     )
+
+
+@app.on_message(
+    filters.command("setdownloadsticker")
+    & filters.private
+    & filters.user(OWNER_ID)
+)
+async def set_download_sticker(_, message):
+    """Set the DeathNote sticker shown during download progress."""
+    sticker_message = getattr(message, "reply_to_message", None)
+    sticker = getattr(sticker_message, "sticker", None)
+    if sticker is None:
+        await message.reply_text(
+            "Reply to an animated DeathNote sticker with `/setdownloadsticker`."
+        )
+        return
+    if not getattr(sticker, "is_animated", False):
+        await message.reply_text(
+            "That is not an animated sticker. Reply to a DeathNote animated sticker (TGS)."
+        )
+        return
+    file_id = getattr(sticker, "file_id", None)
+    if not file_id:
+        await message.reply_text("Telegram did not provide a sticker file ID.")
+        return
+    try:
+        get_deathnote_sticker_cache().set_download_sticker(file_id)
+    except OSError as error:
+        logger.exception("Could not save download sticker setting.")
+        await message.reply_text(f"Could not save download sticker: {error}")
+        return
+    await message.reply_text(
+        "✅ DeathNote download sticker saved. It will appear during download progress."
+    )
+
+
+@app.on_message(
+    filters.command("setuploadsticker")
+    & filters.private
+    & filters.user(OWNER_ID)
+)
+async def set_upload_sticker(_, message):
+    """Set the DeathNote sticker shown during upload progress."""
+    sticker_message = getattr(message, "reply_to_message", None)
+    sticker = getattr(sticker_message, "sticker", None)
+    if sticker is None:
+        await message.reply_text(
+            "Reply to an animated DeathNote sticker with `/setuploadsticker`."
+        )
+        return
+    if not getattr(sticker, "is_animated", False):
+        await message.reply_text(
+            "That is not an animated sticker. Reply to a DeathNote animated sticker (TGS)."
+        )
+        return
+    file_id = getattr(sticker, "file_id", None)
+    if not file_id:
+        await message.reply_text("Telegram did not provide a sticker file ID.")
+        return
+    try:
+        get_deathnote_sticker_cache().set_upload_sticker(file_id)
+    except OSError as error:
+        logger.exception("Could not save upload sticker setting.")
+        await message.reply_text(f"Could not save upload sticker: {error}")
+        return
+    await message.reply_text(
+        "✅ DeathNote upload sticker saved. It will appear during upload progress."
+    )
+
+
+@app.on_message(
+    filters.command("fetchdeathnote")
+    & filters.private
+    & filters.user(OWNER_ID)
+)
+async def fetch_deathnote_command(_, message):
+    """Auto-fetch download/upload stickers from the DeathNote sticker pack via getStickerSet API."""
+    status = await message.reply_text("🔍 Fetching DeathNote sticker set via Telegram API...")
+    try:
+        download_id, upload_id = await fetch_deathnote_sticker_set(app)
+        cache = get_deathnote_sticker_cache()
+        saved = []
+        if download_id:
+            cache.set_download_sticker(download_id)
+            saved.append("डाउनलोड स्टिकर")
+        if upload_id:
+            cache.set_upload_sticker(upload_id)
+            saved.append("अपलोड स्टिकर")
+        if not saved:
+            await safe_edit(
+                status,
+                "⚠️ No stickers found in the DeathNote sticker set. "
+                "Use `/setdownloadsticker` or `/setuploadsticker` to set them manually.",
+            )
+            return
+        await safe_edit(
+            status,
+            f"✅ DeathNote स्टिकर सेट से फेच किया गया: {', '.join(saved)}.\n"
+            "डाउनलोड और अपलोड प्रोग्रेस में अलग-अलग स्टिकर दिखेंगे।",
+        )
+    except Exception as error:
+        logger.exception("fetch_deathnote_command failed")
+        await safe_edit(status, f"⚠️ फेच विफल: {error}")
 
 
 async def _get_forum_topics(chat_id):
@@ -1048,6 +1151,7 @@ async def _run_batch_link_job(payload):
                 for message_id in payload.get("failed_message_ids", [])
             ]
             userbot = None
+            last_progress_msg = None
 
             try:
                 data = await db.get_data(user_id)
@@ -1081,6 +1185,7 @@ async def _run_batch_link_job(payload):
                         f"📦 Batch progress: {processed_count}/{total_messages} complete\n"
                         f"Current message: {message_id}\nFailed: {len(failed_message_ids)}",
                     )
+                    last_progress_msg = msg
                     url = start_id
                     try:
                         b_chat, _, b_thread, b_story = parse_telegram_link(start_id)
@@ -1159,6 +1264,11 @@ async def _run_batch_link_job(payload):
                     f"❌ Failed: {len(failed_message_ids)}"
                     f"{failed_summary}\n\n__**Powered by safe_repo**__",
                 )
+                if last_progress_msg is not None:
+                    try:
+                        await last_progress_msg.delete()
+                    except Exception:
+                        logger.exception("Could not delete last batch progress message.")
             except FloodWait as error:
                 await app.send_message(
                     chat_id,

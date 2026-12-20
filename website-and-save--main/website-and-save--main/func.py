@@ -85,7 +85,7 @@ PROGRESS_BAR = (
     "⏳ शेष समय: `{eta}` · 🎯 `{percent}% पूरा`\n"
     "╰━━━━━━━━━━━━━━━━━━╯\n\n"
     "💬 **{extra_title}** _“{extra_line1}”_ _“{extra_line2}”_\n"
-    "👤 **निर्माता: Radhey Kishan Ojha** · __Safe Repo द्वारा संचालित__\n"
+    "👤 **Save Restriction Bot By RK** · __निर्माता: Radhey Kishan Ojha__\n"
     "📞 [सहायता समूह](https://t.me/Radheyojha096)"
 )
 
@@ -239,6 +239,138 @@ def set_progress_sticker_file_id(file_id: str | None) -> None:
         raise
 
 
+# ============================================================================
+# DeathNote Sticker Cache - Separate stickers for download and upload
+# ============================================================================
+
+_STICKER_CACHE_LOCK = threading.Lock()
+
+
+class DeathNoteStickerCache:
+    """Cache separate DeathNote sticker file_ids for download and upload transfers.
+
+    Reads/writes a JSON file with keys "download" and "upload". Env vars take
+    precedence over the cached file. Falls back gracefully if the file is missing
+    or unreadable; processing continues without stickers.
+    """
+
+    def __init__(self):
+        self.config_path = Path(
+            os.environ.get("STICKER_CACHE_FILE", os.path.join("data", "sticker_cache.json"))
+        ).expanduser()
+        self._cache = None
+        self._loaded = False
+
+    def _load(self):
+        if self._loaded:
+            return
+        self._loaded = True
+        self._cache = {"download": "", "upload": ""}
+        try:
+            data = json.loads(self.config_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                if isinstance(data.get("download"), str):
+                    self._cache["download"] = data["download"].strip()
+                if isinstance(data.get("upload"), str):
+                    self._cache["upload"] = data["upload"].strip()
+        except (FileNotFoundError, json.JSONDecodeError, OSError):
+            self._cache = {"download": "", "upload": ""}
+
+    def _save(self):
+        if self._cache is None:
+            return
+        self.config_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=self.config_path.parent,
+                prefix=f".{self.config_path.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as handle:
+                temporary_path = handle.name
+                json.dump(self._cache, handle, indent=2, ensure_ascii=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary_path, self.config_path)
+        except OSError:
+            if temporary_path and os.path.exists(temporary_path):
+                os.remove(temporary_path)
+            raise
+
+    def get_download_sticker(self) -> str:
+        self._load()
+        env_id = os.environ.get("DEATHNOTE_DOWNLOAD_STICKER_ID", "").strip()
+        if env_id:
+            return env_id
+        return self._cache.get("download", "") if self._cache else ""
+
+    def get_upload_sticker(self) -> str:
+        self._load()
+        env_id = os.environ.get("DEATHNOTE_UPLOAD_STICKER_ID", "").strip()
+        if env_id:
+            return env_id
+        return self._cache.get("upload", "") if self._cache else ""
+
+    def set_download_sticker(self, file_id: str):
+        self._load()
+        self._cache["download"] = (file_id or "").strip()
+        with _STICKER_CACHE_LOCK:
+            self._save()
+
+    def set_upload_sticker(self, file_id: str):
+        self._load()
+        self._cache["upload"] = (file_id or "").strip()
+        with _STICKER_CACHE_LOCK:
+            self._save()
+
+
+_deathnote_sticker_cache = None
+
+
+def get_deathnote_sticker_cache() -> DeathNoteStickerCache:
+    global _deathnote_sticker_cache
+    if _deathnote_sticker_cache is None:
+        _deathnote_sticker_cache = DeathNoteStickerCache()
+    return _deathnote_sticker_cache
+
+
+async def fetch_deathnote_sticker_set(app, set_name=None):
+    """Fetch DeathNote sticker set via Telegram getStickerSet API.
+
+    Returns (download_file_id, upload_file_id) using the first two animated
+    stickers from the set. Returns (None, None) on any failure so processing
+    continues without interruption.
+    """
+    if set_name is None:
+        set_name = os.environ.get("DEATHNOTE_STICKER_SET", "DeathNote").strip()
+    if not set_name:
+        return None, None
+
+    try:
+        sticker_set = await app.get_sticker_set(set_name)
+        stickers = getattr(sticker_set, "stickers", []) or []
+        animated = [s for s in stickers if getattr(s, "is_animated", False)]
+        if len(animated) >= 2:
+            return animated[0].file_id, animated[1].file_id
+        if len(animated) == 1:
+            return animated[0].file_id, None
+        if len(stickers) >= 2:
+            return stickers[0].file_id, stickers[1].file_id
+        if len(stickers) == 1:
+            return stickers[0].file_id, None
+    except Exception as error:
+        logger.exception("Could not fetch DeathNote sticker set '%s': %s", set_name, error)
+    return None, None
+
+
+# ============================================================================
+# End DeathNote Sticker Cache
+# ============================================================================
+
+
 def choose_progress_style(percentage: float, style_index=None) -> str:
     """Build a progress bar using one of twelve per-transfer visual styles."""
     style_index = random.randrange(len(THEME_STYLES)) if style_index is None else style_index
@@ -389,7 +521,16 @@ async def progress_bar(current, total, *args):
         )
 
         await message.edit_text(text=text)
-        sticker_file_id = get_progress_sticker_file_id()
+        # Select DeathNote sticker based on transfer type (download vs upload).
+        # Never mix download and upload stickers.
+        is_download = "download" in ud_type.lower() or "डाउनलोड" in ud_type
+        sticker_cache = get_deathnote_sticker_cache()
+        deathnote_file_id = (
+            sticker_cache.get_download_sticker()
+            if is_download
+            else sticker_cache.get_upload_sticker()
+        )
+        sticker_file_id = deathnote_file_id or get_progress_sticker_file_id()
         if sticker_file_id and not session.telegram_sticker_attempted:
             session.telegram_sticker_attempted = True
             try:
@@ -422,7 +563,7 @@ async def show_completion_ui(message, file_path, total_time, file_size):
 ⚡ **कुल समय:** {convert(int(total_time))}
 🎉 **अब खोल सकते हैं**
 
-निर्माता: Radhey Kishan Ojha
+निर्माता: Radhey Kishan Ojha · Save Restriction Bot By RK
 📞 सहायता: https://t.me/Radheyojha096
 
 """

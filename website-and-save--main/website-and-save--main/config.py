@@ -33,6 +33,12 @@ WEBSITE_URL = os.environ.get(
 
 MONGO_DB = (os.environ.get("MONGODB_URI") or os.environ.get("MONGO_DB") or "").strip()
 
+# DeathNote sticker pack integration
+DEATHNOTE_STICKER_SET = os.environ.get("DEATHNOTE_STICKER_SET", "DeathNote").strip()
+DEATHNOTE_DOWNLOAD_STICKER_ID = os.environ.get("DEATHNOTE_DOWNLOAD_STICKER_ID", "").strip()
+DEATHNOTE_UPLOAD_STICKER_ID = os.environ.get("DEATHNOTE_UPLOAD_STICKER_ID", "").strip()
+STICKER_CACHE_FILE = os.environ.get("STICKER_CACHE_FILE", os.path.join("data", "sticker_cache.json")).strip()
+
 CHANNEL_ID = int(os.environ.get("CHANNEL_ID") or CHANNEL_ID)
 DEFAULT_DESTINATION_ID = (
     int(os.environ["DEFAULT_DESTINATION_ID"])
