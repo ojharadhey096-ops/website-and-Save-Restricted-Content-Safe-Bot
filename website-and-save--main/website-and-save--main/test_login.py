@@ -82,6 +82,28 @@ def test_duplicate_login_update_is_processed_once(monkeypatch):
     ]
 
 
+def test_login_claim_failure_still_sends_response(monkeypatch):
+    client = FakeClient()
+    message = FakeMessage()
+
+    async def subscribe(_client, _message):
+        return 0
+
+    class BrokenWorkerManager:
+        async def claim_command_update(self, *_args):
+            raise RuntimeError("worker store unavailable")
+
+    monkeypatch.setattr(workers, "get_worker_manager", lambda: BrokenWorkerManager())
+    monkeypatch.setattr(login, "subscribe", subscribe)
+    monkeypatch.setattr(login, "Client", FakeTelegramClient)
+    monkeypatch.setattr(login.db, "get_data", lambda _user_id: asyncio.sleep(0, result=None))
+
+    asyncio.run(login.generate_session(client, message))
+
+    assert client.ask_calls == 1
+    assert message.replies[0] == "📲 Sending OTP..."
+
+
 def test_saved_session_skips_number_and_otp_prompts(monkeypatch):
     manager = FakeWorkerManager()
     client = FakeClient()

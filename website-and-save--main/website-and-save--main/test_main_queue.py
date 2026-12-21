@@ -327,6 +327,20 @@ def test_batch_yes_requires_admin_for_supergroup_destination(monkeypatch):
     assert any("must be an admin" in text for text in sent_messages)
 
 
+def test_batch_ui_deletes_status_progress_and_completion_messages():
+    class DeletableMessage:
+        def __init__(self):
+            self.deleted = False
+
+        async def delete(self):
+            self.deleted = True
+
+    messages = [DeletableMessage() for _ in range(3)]
+    asyncio.run(bot_main._delete_batch_ui_messages(messages))
+
+    assert all(message.deleted for message in messages)
+
+
 def test_set_progress_sticker_saves_replied_animated_sticker(monkeypatch, tmp_path):
     settings_path = tmp_path / "progress_sticker.json"
     monkeypatch.setenv("PROGRESS_STICKER_CONFIG", str(settings_path))

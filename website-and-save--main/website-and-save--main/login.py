@@ -83,11 +83,15 @@ async def generate_session(_, message):
         await message.reply_text("For your privacy, please use /login in a private chat with the bot.")
         return
 
-    claimed = await workers.get_worker_manager().claim_command_update(
-        "login",
-        message.chat.id,
-        message.id,
-    )
+    try:
+        claimed = await workers.get_worker_manager().claim_command_update(
+            "login",
+            message.chat.id,
+            message.id,
+        )
+    except Exception:
+        logger.exception("Could not claim /login update; processing this update once.")
+        claimed = True
     if not claimed:
         return
 

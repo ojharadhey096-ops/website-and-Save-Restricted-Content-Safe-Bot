@@ -1123,6 +1123,14 @@ async def _batch_link(_, message):
         await safe_edit(status_message, f"⚠️ Could not queue this batch: {error}")
 
 
+async def _delete_batch_ui_messages(messages):
+    for message in messages:
+        try:
+            await message.delete()
+        except Exception:
+            logger.exception("Could not delete a batch UI message.")
+
+
 async def _run_batch_link_job(payload):
     user_id = int(payload["user_id"])
     chat_id = int(payload["chat_id"])
@@ -1151,7 +1159,7 @@ async def _run_batch_link_job(payload):
                 for message_id in payload.get("failed_message_ids", [])
             ]
             userbot = None
-            last_progress_msg = None
+            batch_ui_messages = [status_message]
 
             try:
                 data = await db.get_data(user_id)
@@ -1185,7 +1193,7 @@ async def _run_batch_link_job(payload):
                         f"📦 Batch progress: {processed_count}/{total_messages} complete\n"
                         f"Current message: {message_id}\nFailed: {len(failed_message_ids)}",
                     )
-                    last_progress_msg = msg
+                    batch_ui_messages.append(msg)
                     url = start_id
                     try:
                         b_chat, _, b_thread, b_story = parse_telegram_link(start_id)
@@ -1256,7 +1264,7 @@ async def _run_batch_link_job(payload):
                 )
                 if len(failed_message_ids) > 50:
                     failed_summary += f" (and {len(failed_message_ids) - 50} more)"
-                await app.send_message(
+                completion_message = await app.send_message(
                     chat_id,
                     f"✅ **Batch Processing Complete!**\n\n"
                     f"📦 Total processed: {processed_count + len(failed_message_ids)}/{total_messages}\n"
@@ -1264,11 +1272,8 @@ async def _run_batch_link_job(payload):
                     f"❌ Failed: {len(failed_message_ids)}"
                     f"{failed_summary}\n\n__**Powered by safe_repo**__",
                 )
-                if last_progress_msg is not None:
-                    try:
-                        await last_progress_msg.delete()
-                    except Exception:
-                        logger.exception("Could not delete last batch progress message.")
+                batch_ui_messages.append(completion_message)
+                await _delete_batch_ui_messages(batch_ui_messages)
             except FloodWait as error:
                 await app.send_message(
                     chat_id,
