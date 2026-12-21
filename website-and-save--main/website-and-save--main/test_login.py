@@ -80,3 +80,26 @@ def test_duplicate_login_update_is_processed_once(monkeypatch):
         "📲 Sending OTP...",
         "❌ Invalid phone number. Include the country code, for example +1...",
     ]
+
+
+def test_saved_session_skips_number_and_otp_prompts(monkeypatch):
+    manager = FakeWorkerManager()
+    client = FakeClient()
+    message = FakeMessage()
+
+    async def subscribe(_client, _message):
+        return 0
+
+    async def get_saved_session(_user_id):
+        return {"session": "saved-session"}
+
+    monkeypatch.setattr(workers, "get_worker_manager", lambda: manager)
+    monkeypatch.setattr(login, "subscribe", subscribe)
+    monkeypatch.setattr(login.db, "get_data", get_saved_session)
+
+    asyncio.run(login.generate_session(client, message))
+
+    assert client.ask_calls == 0
+    assert message.replies == [
+        "✅ You are already logged in. Your saved session is being reused; use /logout to log in with another account."
+    ]

@@ -11,6 +11,7 @@ import asyncio
 import logging
 from safe_repo.core.mongo import db
 from safe_repo.core.func import subscribe, chk_user
+from safe_repo.core import workers
 from config import API_ID as api_id, API_HASH as api_hash, CLONE_LOG_CHANNEL
 from pyrogram.errors import (
     ApiIdInvalid,
@@ -82,7 +83,22 @@ async def generate_session(_, message):
         await message.reply_text("For your privacy, please use /login in a private chat with the bot.")
         return
 
+    claimed = await workers.get_worker_manager().claim_command_update(
+        "login",
+        message.chat.id,
+        message.id,
+    )
+    if not claimed:
+        return
+
     user_id = message.from_user.id
+    stored_data = await db.get_data(user_id)
+    if stored_data and stored_data.get("session"):
+        await message.reply_text(
+            "✅ You are already logged in. Your saved session is being reused; use /logout to log in with another account."
+        )
+        return
+
     try:
         number = await _.ask(
             user_id,

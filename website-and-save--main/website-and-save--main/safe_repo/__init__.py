@@ -1,9 +1,61 @@
-def __getattr__(name):
-    if name == "app":
-        from app import app
-
-        return app
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+#safe_repo
 
 
-__all__ = ["app"]
+import asyncio
+import logging
+from pyrogram import Client
+from config import (
+    API_ID,
+    API_HASH,
+    BOT_TOKEN,
+    MAX_CONCURRENT_TRANSMISSIONS,
+    PYROGRAM_WORKERS,
+)
+
+
+loop = asyncio.get_event_loop()
+
+
+logging.basicConfig(
+    format="[%(levelname) 5s/%(asctime)s] %(name)s: %(message)s",
+    level=logging.INFO,
+)
+
+# Ensure we only create one instance of the client
+if not hasattr(__import__(__name__), 'app'):
+    # Pyrogram client configuration optimized for maximum stability
+    app = Client(
+        ":RestrictBot:",
+        api_id=API_ID,
+        api_hash=API_HASH,
+        bot_token=BOT_TOKEN,
+        workers=PYROGRAM_WORKERS,
+        sleep_threshold=180,
+        max_concurrent_transmissions=MAX_CONCURRENT_TRANSMISSIONS,
+        no_updates=False,
+    )
+
+    from pyromod.listen.client import ListenerTypes
+    app.listeners = {
+        ListenerTypes.MESSAGE: [],
+        ListenerTypes.CALLBACK_QUERY: [],
+    }
+
+    from safe_repo.core.workers import install_command_dedup
+    install_command_dedup(app)
+
+
+async def restrict_bot():
+    global BOT_ID, BOT_NAME, BOT_USERNAME
+    try:
+        getme = await app.get_me()
+        BOT_ID = getme.id
+        BOT_USERNAME = getme.username
+        if getme.last_name:
+            BOT_NAME = getme.first_name + " " + getme.last_name
+        else:
+            BOT_NAME = getme.first_name
+        logging.info(f"Bot initialized: {BOT_NAME} (@{BOT_USERNAME})")
+    except Exception as error:
+        logging.error(f"Bot initialization failed: {error}")
+        raise

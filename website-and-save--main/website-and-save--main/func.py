@@ -86,6 +86,7 @@ PROGRESS_BAR = (
     "╰━━━━━━━━━━━━━━━━━━╯\n\n"
     "💬 **{extra_title}** _“{extra_line1}”_ _“{extra_line2}”_\n"
     "👤 **Save Restriction Bot By RK** · __निर्माता: Radhey Kishan Ojha__\n"
+    "Safe Repo द्वारा संचालित\n"
     "📞 [सहायता समूह](https://t.me/Radheyojha096)"
 )
 
