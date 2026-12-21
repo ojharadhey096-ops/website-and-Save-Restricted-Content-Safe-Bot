@@ -12,6 +12,13 @@ _mongo_client = None
 _mongo_session_collection = None
 
 
+def _mongo_timeout_seconds():
+    try:
+        return max(0.05, float(os.environ.get("MONGO_SESSION_TIMEOUT_SECONDS", "2")))
+    except ValueError:
+        return 2.0
+
+
 def _get_mongo_session_collection():
     global _mongo_client, _mongo_session_collection
     uri = (os.environ.get("MONGODB_URI") or os.environ.get("MONGO_DB") or "").strip()
@@ -32,7 +39,10 @@ async def _delete_mongo_session(user_id):
     if collection is None:
         return
     try:
-        await collection.delete_one({"_id": str(user_id)})
+        await asyncio.wait_for(
+            collection.delete_one({"_id": str(user_id)}),
+            timeout=_mongo_timeout_seconds(),
+        )
     except Exception as error:
         logger.warning("Could not delete MongoDB session for %s: %s", user_id, error)
 
@@ -52,7 +62,10 @@ async def get_data(user_id):
     collection = _get_mongo_session_collection()
     if collection is not None:
         try:
-            mongo_data = await collection.find_one({"_id": str(user_id)})
+            mongo_data = await asyncio.wait_for(
+                collection.find_one({"_id": str(user_id)}),
+                timeout=_mongo_timeout_seconds(),
+            )
             if mongo_data and mongo_data.get("session"):
                 user_data = dict(user_data or {})
                 user_data["session"] = mongo_data["session"]
@@ -95,10 +108,13 @@ async def set_session(user_id, session):
     collection = _get_mongo_session_collection()
     if collection is not None:
         try:
-            await collection.update_one(
-                {"_id": str(user_id)},
-                {"$set": {"session": session}},
-                upsert=True,
+            await asyncio.wait_for(
+                collection.update_one(
+                    {"_id": str(user_id)},
+                    {"$set": {"session": session}},
+                    upsert=True,
+                ),
+                timeout=_mongo_timeout_seconds(),
             )
         except Exception as error:
             logger.warning("Could not save MongoDB session for %s: %s", user_id, error)

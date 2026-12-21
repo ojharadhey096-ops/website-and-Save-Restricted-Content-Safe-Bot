@@ -30,3 +30,33 @@ def test_mongo_session_survives_local_storage_removal(monkeypatch, tmp_path):
 
     asyncio.run(db.delete_session(123))
     assert collection.document is None
+
+
+def test_mongo_session_lookup_times_out_without_blocking_login(monkeypatch, tmp_path):
+    class HangingCollection:
+        async def find_one(self, _filter):
+            await asyncio.Event().wait()
+
+    monkeypatch.setattr(db, "_get_mongo_session_collection", lambda: HangingCollection())
+    monkeypatch.setattr(db, "STORAGE", str(tmp_path / "data_storage.json"))
+    monkeypatch.setenv("MONGO_SESSION_TIMEOUT_SECONDS", "0.05")
+
+    async def run_lookup():
+        return await asyncio.wait_for(db.get_data(123), timeout=0.2)
+
+    assert asyncio.run(run_lookup()) is None
+
+
+def test_mongo_session_save_times_out_without_blocking_login(monkeypatch, tmp_path):
+    class HangingCollection:
+        async def update_one(self, *_args, **_kwargs):
+            await asyncio.Event().wait()
+
+    monkeypatch.setattr(db, "_get_mongo_session_collection", lambda: HangingCollection())
+    monkeypatch.setattr(db, "STORAGE", str(tmp_path / "data_storage.json"))
+    monkeypatch.setenv("MONGO_SESSION_TIMEOUT_SECONDS", "0.05")
+
+    async def run_save():
+        await asyncio.wait_for(db.set_session(123, "saved-session"), timeout=0.2)
+
+    asyncio.run(run_save())
