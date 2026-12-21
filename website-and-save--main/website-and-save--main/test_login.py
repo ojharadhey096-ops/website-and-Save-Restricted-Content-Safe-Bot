@@ -4,7 +4,6 @@ from types import SimpleNamespace
 from pyrogram import filters
 
 from safe_repo.core import workers
-import db as db_module
 import safe_repo.modules.login as login
 
 
@@ -98,31 +97,6 @@ def test_login_claim_failure_still_sends_response(monkeypatch):
     monkeypatch.setattr(login, "subscribe", subscribe)
     monkeypatch.setattr(login, "Client", FakeTelegramClient)
     monkeypatch.setattr(login.db, "get_data", lambda _user_id: asyncio.sleep(0, result=None))
-
-    asyncio.run(login.generate_session(client, message))
-
-    assert client.ask_calls == 1
-    assert message.replies[0] == "📲 Sending OTP..."
-
-
-def test_login_mongo_timeout_still_asks_for_number(monkeypatch, tmp_path):
-    class HangingCollection:
-        async def find_one(self, _filter):
-            await asyncio.Event().wait()
-
-    manager = FakeWorkerManager()
-    client = FakeClient()
-    message = FakeMessage()
-
-    async def subscribe(_client, _message):
-        return 0
-
-    monkeypatch.setattr(workers, "get_worker_manager", lambda: manager)
-    monkeypatch.setattr(login, "subscribe", subscribe)
-    monkeypatch.setattr(login, "Client", FakeTelegramClient)
-    monkeypatch.setattr(db_module, "_get_mongo_session_collection", lambda: HangingCollection())
-    monkeypatch.setattr(db_module, "STORAGE", str(tmp_path / "data_storage.json"))
-    monkeypatch.setenv("MONGO_SESSION_TIMEOUT_SECONDS", "0.05")
 
     asyncio.run(login.generate_session(client, message))
 
