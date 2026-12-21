@@ -104,6 +104,29 @@ def test_login_claim_failure_still_sends_response(monkeypatch):
     assert message.replies[0] == "📲 Sending OTP..."
 
 
+def test_login_hanging_claim_times_out_and_asks_for_number(monkeypatch):
+    class HangingWorkerManager:
+        async def claim_command_update(self, *_args):
+            await asyncio.Event().wait()
+
+    client = FakeClient()
+    message = FakeMessage()
+
+    async def subscribe(_client, _message):
+        return 0
+
+    monkeypatch.setattr(workers, "get_worker_manager", lambda: HangingWorkerManager())
+    monkeypatch.setattr(login, "subscribe", subscribe)
+    monkeypatch.setattr(login, "Client", FakeTelegramClient)
+    monkeypatch.setattr(login.db, "get_data", lambda _user_id: asyncio.sleep(0, result=None))
+    monkeypatch.setenv("LOGIN_CLAIM_TIMEOUT_SECONDS", "0.05")
+
+    asyncio.run(login.generate_session(client, message))
+
+    assert client.ask_calls == 1
+    assert message.replies[0] == "📲 Sending OTP..."
+
+
 def test_saved_session_skips_number_and_otp_prompts(monkeypatch):
     manager = FakeWorkerManager()
     client = FakeClient()

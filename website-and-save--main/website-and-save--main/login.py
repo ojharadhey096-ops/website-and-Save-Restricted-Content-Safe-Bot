@@ -84,10 +84,17 @@ async def generate_session(_, message):
         return
 
     try:
-        claimed = await workers.get_worker_manager().claim_command_update(
-            "login",
-            message.chat.id,
-            message.id,
+        try:
+            claim_timeout = float(os.environ.get("LOGIN_CLAIM_TIMEOUT_SECONDS", "2"))
+        except ValueError:
+            claim_timeout = 2.0
+        claimed = await asyncio.wait_for(
+            workers.get_worker_manager().claim_command_update(
+                "login",
+                message.chat.id,
+                message.id,
+            ),
+            timeout=max(0.05, claim_timeout),
         )
     except Exception:
         logger.exception("Could not claim /login update; processing this update once.")
