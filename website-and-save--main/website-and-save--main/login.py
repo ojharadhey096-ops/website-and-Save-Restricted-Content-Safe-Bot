@@ -18,12 +18,32 @@ from pyrogram.errors import (
     PhoneNumberInvalid,
     PhoneCodeInvalid,
     PhoneCodeExpired,
+    PhoneNumberBanned,
+    PhoneNumberFlood,
+    PhoneNumberUnoccupied,
     SessionPasswordNeeded,
     PasswordHashInvalid,
     FloodWait
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _code_delivery_message(code):
+    code_type = getattr(code.type, "name", str(code.type)).lower()
+    delivery = {
+        "app": "Telegram app",
+        "sms": "SMS",
+        "call": "phone call",
+        "flash_call": "phone call",
+        "missed_call": "missed call",
+        "fragment_sms": "Fragment SMS",
+        "email_code": "email",
+    }.get(code_type, code_type.replace("_", " "))
+    return (
+        f"✅ OTP sent via **{delivery}**.\n"
+        "If it does not arrive, type `resend` in this chat."
+    )
 
 def generate_random_name(length=7):
     characters = string.ascii_letters + string.digits
@@ -132,16 +152,38 @@ async def generate_session(_, message):
         client = Client(f"session_{user_id}", api_id, api_hash)
         await client.connect()
         code = await client.send_code(phone_number)
-        try:
-            otp_code = await _.ask(
-                user_id,
-                "Enter the Telegram OTP. Spaces are optional.",
-                filters=filters.text,
-                timeout=600,
-            )
-        except asyncio.TimeoutError:
-            await message.reply_text("⏰ Login cancelled: OTP was not received in time.")
-            return
+        await message.reply_text(_code_delivery_message(code))
+        while True:
+            try:
+                otp_code = await _.ask(
+                    user_id,
+                    "Enter the Telegram OTP. Spaces are optional.",
+                    filters=filters.text,
+                    timeout=600,
+                )
+            except asyncio.TimeoutError:
+                await message.reply_text("⏰ Login cancelled: OTP was not received in time.")
+                return
+
+            if (otp_code.text or "").strip().lower() != "resend":
+                break
+            if code.next_type is None:
+                await message.reply_text(
+                    "Telegram did not provide another OTP delivery method. "
+                    "Check the Telegram app and enter the code."
+                )
+                continue
+            try:
+                code = await client.resend_code(
+                    phone_number,
+                    code.phone_code_hash,
+                )
+            except FloodWait as error:
+                await message.reply_text(
+                    f"Telegram rate-limited OTP resend. Try again in {error.value} seconds."
+                )
+                continue
+            await message.reply_text(_code_delivery_message(code))
 
         phone_code = "".join((otp_code.text or "").split())
         try:
@@ -174,6 +216,12 @@ async def generate_session(_, message):
     except PhoneNumberInvalid:
         await message.reply_text("❌ Invalid phone number. Include the country code, for example +1...")
         asyncio.create_task(send_bot_alert("LOGIN ERROR", {"user_id": user_id, "message": "Invalid phone number"}))
+    except PhoneNumberBanned:
+        await message.reply_text("❌ This phone number is banned by Telegram. Use another account.")
+    except PhoneNumberFlood:
+        await message.reply_text("❌ Telegram temporarily blocked OTP requests for this number. Wait and try later.")
+    except PhoneNumberUnoccupied:
+        await message.reply_text("❌ This phone number is not registered on Telegram.")
     except PhoneCodeInvalid:
         await message.reply_text("❌ The OTP is incorrect. Please start /login again.")
     except PhoneCodeExpired:

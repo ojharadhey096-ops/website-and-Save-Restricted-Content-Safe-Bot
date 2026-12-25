@@ -50,6 +50,40 @@ class FakeTelegramClient:
         raise login.PhoneNumberInvalid
 
 
+class FakeOtpClient:
+    is_connected = False
+
+    def __init__(self, *_args):
+        self.resend_calls = []
+
+    async def connect(self):
+        self.is_connected = True
+
+    async def send_code(self, _phone_number):
+        return SimpleNamespace(
+            type=SimpleNamespace(name="APP"),
+            phone_code_hash="hash",
+            next_type=SimpleNamespace(name="SMS"),
+        )
+
+    async def resend_code(self, phone_number, phone_code_hash):
+        self.resend_calls.append((phone_number, phone_code_hash))
+        return SimpleNamespace(
+            type=SimpleNamespace(name="SMS"),
+            phone_code_hash="new-hash",
+            next_type=None,
+        )
+
+    async def sign_in(self, *_args):
+        return SimpleNamespace()
+
+    async def export_session_string(self):
+        return "session"
+
+    async def disconnect(self):
+        self.is_connected = False
+
+
 def test_command_guard_extracts_combined_command_filter():
     command_filter = filters.command("queue") & filters.private
 
@@ -148,3 +182,47 @@ def test_saved_session_skips_number_and_otp_prompts(monkeypatch):
     assert message.replies == [
         "✅ You are already logged in. Your saved session is being reused; use /logout to log in with another account."
     ]
+
+
+def test_login_explains_telegram_app_delivery_and_resend(monkeypatch):
+    answers = iter(("+123456789", "resend", "12345"))
+    replies = []
+
+    class ClientWithOtp:
+        async def ask(self, _chat_id, _text, **_kwargs):
+            return SimpleNamespace(
+                text=next(answers),
+                reply_text=lambda _text: asyncio.sleep(0),
+            )
+
+    class Message:
+        id = 50
+        from_user = SimpleNamespace(id=123)
+        chat = SimpleNamespace(id=123)
+        command = ["login"]
+
+        async def reply_text(self, text):
+            replies.append(text)
+
+    async def subscribe(_client, _message):
+        return 0
+
+    fake_client = FakeOtpClient()
+
+    monkeypatch.setattr(workers, "get_worker_manager", lambda: FakeWorkerManager())
+    monkeypatch.setattr(login, "subscribe", subscribe)
+    monkeypatch.setattr(login, "Client", lambda *_args: fake_client)
+    monkeypatch.setattr(login.db, "get_data", lambda _user_id: asyncio.sleep(0, result=None))
+    monkeypatch.setattr(login.db, "set_session", lambda *_args: asyncio.sleep(0))
+
+    asyncio.run(login.generate_session(ClientWithOtp(), Message()))
+
+    assert fake_client.resend_calls == [("+123456789", "hash")]
+    assert replies[1] == (
+        "✅ OTP sent via **Telegram app**.\n"
+        "If it does not arrive, type `resend` in this chat."
+    )
+    assert replies[2] == (
+        "✅ OTP sent via **SMS**.\n"
+        "If it does not arrive, type `resend` in this chat."
+    )
