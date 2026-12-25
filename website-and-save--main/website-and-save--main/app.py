@@ -20,6 +20,7 @@ from safe_repo.core.media_links import (
   read_stream_entries,
   get_stream_entry,
   is_stream_link_expired,
+  cleanup_old_stream_files,
 )
 from safe_repo.web.admin import (
     admin_dashboard_view,
@@ -1401,6 +1402,16 @@ def stop_bot_process():
             process.wait()
 
 
+def stream_cleanup_loop():
+    """Remove two oldest cached videos every 24 hours."""
+    while True:
+        try:
+            cleanup_old_stream_files()
+        except Exception:
+            app.logger.exception("Daily stream-cache cleanup failed.")
+        time.sleep(24 * 60 * 60)
+
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8080))
 
@@ -1408,6 +1419,8 @@ if __name__ == "__main__":
     # This ensures both Flask app (health check) and bot are running
     bot_thread = threading.Thread(target=start_bot_process, daemon=True)
     bot_thread.start()
+    cleanup_thread = threading.Thread(target=stream_cleanup_loop, daemon=True)
+    cleanup_thread.start()
 
     # Determine the app URL for auto-ping
     # For Render, the URL will be provided in the RENDER_EXTERNAL_URL environment variable

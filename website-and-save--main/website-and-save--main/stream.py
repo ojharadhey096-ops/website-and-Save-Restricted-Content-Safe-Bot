@@ -386,6 +386,7 @@ async def build_public_stream_link(message, media_file=None, folder_override=Non
             metadata["category"],
             metadata["date"],
             content_hash,
+            folder=metadata["folder"],
             thumbnail_source_path=(
                 media_file
                 if media_file and os.path.exists(media_file)
@@ -577,15 +578,34 @@ async def send_stream_link(
             text=format_progress_bar(15, "Preparing website player", "Starting media processing"),
         )
     try:
-        if not media_file:
-            media_file = await download_media_payload(
-                client or app,
+        fast_link_task = asyncio.create_task(
+            prepare_media_link(
                 message,
-                progress_sender=sender,
-                progress_message_id=status_message.id,
-                progress_message=status_message,
+                media_file,
+                folder_override=folder_override,
             )
-            downloaded_here = bool(media_file)
+        )
+        try:
+            public_link = await fast_link_task
+        except Exception as fast_error:
+            logger.info(
+                "Fast Telegram link generation failed; using local cache: %s",
+                fast_error,
+            )
+            if not media_file:
+                media_file = await download_media_payload(
+                    client or app,
+                    message,
+                    progress_sender=sender,
+                    progress_message_id=status_message.id,
+                    progress_message=status_message,
+                )
+                downloaded_here = bool(media_file)
+            public_link = await prepare_media_link(
+                message,
+                media_file,
+                folder_override=folder_override,
+            )
         await app.edit_message_text(
             sender,
             status_message.id,
@@ -597,16 +617,9 @@ async def send_stream_link(
                 else "Download nahi hua; public channel par media copy kar rahe hain",
             ),
         )
-        if folder_override:
-            link_task = asyncio.create_task(
-                prepare_media_link(
-                    message, media_file, folder_override=folder_override
-                )
-            )
-        else:
-            link_task = asyncio.create_task(
-                prepare_media_link(message, media_file)
-            )
+        link_task = asyncio.create_task(
+            asyncio.sleep(0, result=public_link)
+        )
         frame = 0
         while not link_task.done():
             try:

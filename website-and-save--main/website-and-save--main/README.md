@@ -39,7 +39,9 @@ Set `WEBSITE_URL` or `PUBLIC_BASE_URL` to your full public HTTPS URL when it cha
 as well as the website if they are separate services, then redeploy. The Flask server uses
 Railway's `PORT` value and defaults to port
 `8080` when it is not supplied. The Docker image defaults to `PORT=8080`,
-`STREAM_DATA_DIR=/app/data`, and the public Railway URL above. Attach a persistent Railway volume
+`STREAM_DATA_DIR=/app/data`, `STREAM_STORAGE_LIMIT_MB=250`, and the public Railway URL above.
+The daily cleanup removes the two oldest cached videos. New videos automatically evict older
+cached videos when required to stay within the 250 MB limit. Attach a persistent Railway volume
 at `/app/data` so cached videos and catalog metadata survive container restarts. Newly generated
 website links remain valid for 24 hours; the cached video file stays on the website storage.
 Cached media files are stored separately

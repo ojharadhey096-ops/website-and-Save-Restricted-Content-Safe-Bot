@@ -12,6 +12,7 @@ from safe_repo.core.media_links import (
     add_telegram_stream_entry,
     save_stream_file,
     append_stream_link,
+    cleanup_old_stream_files,
     find_stream_entry_by_content_hash,
     get_public_base_url,
     get_stream_thumbnail_path,
@@ -97,6 +98,49 @@ def test_save_stream_file_enforces_persistent_volume_limit(tmp_path, monkeypatch
         assert "Persistent storage limit reached" in str(error)
     else:
         raise AssertionError("Expected the configured persistent-storage limit to reject the file")
+
+
+def test_save_stream_file_evicts_oldest_cache_file_to_stay_within_limit(
+    tmp_path, monkeypatch
+):
+    data_dir = tmp_path / "persistent"
+    uploads_dir = data_dir / "uploads"
+    uploads_dir.mkdir(parents=True)
+    old_file = uploads_dir / ("a" * 32 + "_old.mp4")
+    old_file.write_bytes(b"x" * (600 * 1024))
+    source = tmp_path / "new.mp4"
+    source.write_bytes(b"y" * (600 * 1024))
+    monkeypatch.setenv("STREAM_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("STREAM_STORAGE_LIMIT_MB", "1")
+    monkeypatch.delenv("STREAM_CACHE_DIR", raising=False)
+
+    result = save_stream_file(str(source))
+
+    assert result is not None
+    assert not old_file.exists()
+    assert get_stream_storage_status()["used_mb"] < 1
+
+
+def test_daily_cleanup_removes_two_oldest_cached_videos(tmp_path, monkeypatch):
+    data_dir = tmp_path / "persistent"
+    uploads_dir = data_dir / "uploads"
+    uploads_dir.mkdir(parents=True)
+    files = [
+        uploads_dir / f"{letter * 32}_video.mp4"
+        for letter in ("a", "b", "c")
+    ]
+    for index, path in enumerate(files):
+        path.write_bytes(b"video")
+        os.utime(path, (index + 1, index + 1))
+    monkeypatch.setenv("STREAM_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("STREAM_DAILY_CLEANUP_COUNT", "2")
+
+    removed = cleanup_old_stream_files()
+
+    assert removed == 2
+    assert not files[0].exists()
+    assert not files[1].exists()
+    assert files[2].exists()
 
 
 def test_storage_status_reports_usage_and_warning(tmp_path, monkeypatch):
@@ -294,6 +338,7 @@ def test_telegram_stream_entry_creates_website_player_and_deduplicates(tmp_path)
         description="Large public video",
         subject="Science",
         category="Class 10",
+        folder="Physics",
         content_hash="telegram:file-unique-id",
         base_url="https://example.com",
         catalog_path=str(catalog_path),
@@ -315,6 +360,7 @@ def test_telegram_stream_entry_creates_website_player_and_deduplicates(tmp_path)
     assert entries[0]["source"] == "telegram"
     assert entries[0]["telegram_url"] == "https://t.me/streamchannel/2764?embed=1"
     assert entries[0]["status"] == "approved"
+    assert entries[0]["folder"] == "Physics"
 
 
 def test_generated_stream_link_expires_after_24_hours(tmp_path):

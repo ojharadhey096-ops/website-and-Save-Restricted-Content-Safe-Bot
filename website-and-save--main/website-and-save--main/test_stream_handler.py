@@ -421,6 +421,16 @@ def test_forwarded_media_generates_a_website_link(tmp_path, monkeypatch):
             "token": "video",
         }
 
+    async def fake_prepare(_message, media_file=None, **_kwargs):
+        if media_file is None:
+            raise RuntimeError("Fast Telegram link unavailable.")
+        return {
+            "source": "cache",
+            "player_url": "https://example.com/player/video",
+            "stream_url": "https://example.com/stream/video",
+            "token": "video",
+        }
+
     async def fake_archive(*args, **kwargs):
         pass
 
@@ -428,6 +438,7 @@ def test_forwarded_media_generates_a_website_link(tmp_path, monkeypatch):
     monkeypatch.setattr(stream_module.app, "edit_message_text", fake_edit_message_text)
     monkeypatch.setattr(stream_module, "download_media_payload", fake_download)
     monkeypatch.setattr(stream_module, "build_public_stream_link", fake_build_link)
+    monkeypatch.setattr(stream_module, "prepare_media_link", fake_prepare)
     monkeypatch.setattr(
         stream_module,
         "extract_stream_metadata",
@@ -470,6 +481,7 @@ def test_stream_link_sender_returns_only_the_website_player_link(monkeypatch):
         return StatusMessage()
 
     async def fake_download(*_args, **_kwargs):
+        raise AssertionError("Fast Telegram link generation must not download.")
         return None
 
     async def fake_prepare(*_args, **_kwargs):
@@ -495,6 +507,49 @@ def test_stream_link_sender_returns_only_the_website_player_link(monkeypatch):
     assert "https://example.com/study/watch/tg-player" in edited[-1]
     assert "Direct link:" not in edited[-1]
     assert "https://t.me/" not in edited[-1]
+
+
+def test_stream_link_sender_falls_back_to_download_if_fast_link_fails(monkeypatch):
+    downloads = []
+    prepared = []
+
+    class IncomingMessage:
+        video = object()
+
+    class StatusMessage:
+        id = 5
+
+    async def fake_send_message(**_kwargs):
+        return StatusMessage()
+
+    async def fake_download(*_args, **_kwargs):
+        downloads.append(True)
+        return "/tmp/fallback.mp4"
+
+    async def fake_prepare(_message, media_file=None, **_kwargs):
+        prepared.append(media_file)
+        if media_file is None:
+            raise RuntimeError("channel unavailable")
+        return {
+            "source": "cache",
+            "player_url": "https://example.com/player/fallback",
+            "stream_url": "https://example.com/stream/fallback",
+            "study_url": None,
+        }
+
+    async def fake_edit_message_text(*_args, **_kwargs):
+        pass
+
+    monkeypatch.setattr(stream_module.app, "send_message", fake_send_message)
+    monkeypatch.setattr(stream_module.app, "edit_message_text", fake_edit_message_text)
+    monkeypatch.setattr(stream_module, "download_media_payload", fake_download)
+    monkeypatch.setattr(stream_module, "prepare_media_link", fake_prepare)
+    monkeypatch.setattr(stream_module.os.path, "exists", lambda _path: False)
+
+    asyncio.run(stream_module.send_stream_link(123, IncomingMessage()))
+
+    assert prepared == [None, "/tmp/fallback.mp4"]
+    assert downloads == [True]
 
 
 def test_video_caption_url_does_not_enter_login_required_link_handler():

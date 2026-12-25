@@ -18,7 +18,7 @@ _STREAM_CACHE_DIR = None
 _CATALOG_WRITE_LOCK = threading.Lock()
 _STORAGE_WRITE_LOCK = threading.Lock()
 _CACHE_MIGRATIONS = set()
-DEFAULT_STREAM_STORAGE_LIMIT_MB = 500
+DEFAULT_STREAM_STORAGE_LIMIT_MB = 250
 DEFAULT_STREAM_STORAGE_WARNING_PERCENT = 80
 MAX_STREAM_THUMBNAIL_BYTES = 200 * 1024
 STREAM_LINK_TTL_SECONDS = 24 * 60 * 60
@@ -117,6 +117,81 @@ def _directory_size(directory):
     return total
 
 
+def _cached_video_files(cache_dir=None):
+    cache_path = Path(_get_cache_dir(cache_dir))
+    return sorted(
+        (
+            path
+            for path in cache_path.iterdir()
+            if path.is_file()
+            and re.fullmatch(r"[a-f0-9]{32}_.+", path.name)
+        ),
+        key=lambda path: path.stat().st_mtime,
+    )
+
+
+def _remove_catalog_entry(token):
+    catalog_file = Path(get_catalog_path())
+    with _CATALOG_WRITE_LOCK:
+        if not catalog_file.exists():
+            return
+        try:
+            entries = json.loads(catalog_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            raise ValueError("The study catalog could not be read.") from error
+        if not isinstance(entries, list):
+            raise ValueError("The study catalog has an unsupported format.")
+        filtered = [
+            entry
+            for entry in entries
+            if str((entry or {}).get("token") or "") != token
+        ]
+        if len(filtered) != len(entries):
+            _write_catalog_unlocked(catalog_file, filtered)
+
+
+def _remove_cached_video(path):
+    token = path.name.split("_", 1)[0]
+    path.unlink(missing_ok=True)
+    (Path(_get_cache_dir()) / "thumbnails" / f"{token}.jpg").unlink(missing_ok=True)
+    shutil.rmtree(
+        Path(_get_cache_dir()) / ".variants" / token,
+        ignore_errors=True,
+    )
+    _remove_catalog_entry(token)
+
+
+def cleanup_old_stream_files(max_remove=None):
+    """Remove the oldest cached videos and matching catalog entries."""
+    if max_remove is None:
+        max_remove = _get_daily_cleanup_count()
+    if max_remove < 0:
+        raise ValueError("max_remove must be a non-negative integer.")
+    with _STORAGE_WRITE_LOCK:
+        removed = 0
+        for path in _cached_video_files():
+            if removed >= max_remove:
+                break
+            _remove_cached_video(path)
+            removed += 1
+    return removed
+
+
+def _evict_for_stream_capacity(required_bytes):
+    """Evict oldest cache files until a new file fits the 250 MB limit."""
+    data_dir = _get_stream_data_dir()
+    if not data_dir:
+        return
+    limit_bytes = _get_storage_limit_bytes()
+    used_bytes = _directory_size(data_dir)
+    for path in _cached_video_files():
+        if used_bytes + required_bytes <= limit_bytes:
+            return
+        file_size = path.stat().st_size
+        _remove_cached_video(path)
+        used_bytes -= file_size
+
+
 def _get_storage_limit_bytes():
     raw_limit = os.environ.get(
         "STREAM_STORAGE_LIMIT_MB", str(DEFAULT_STREAM_STORAGE_LIMIT_MB)
@@ -128,6 +203,21 @@ def _get_storage_limit_bytes():
     if limit_mb <= 0:
         raise ValueError("STREAM_STORAGE_LIMIT_MB must be a positive integer.")
     return limit_mb * 1024 * 1024
+
+
+def _get_daily_cleanup_count():
+    raw_count = os.environ.get("STREAM_DAILY_CLEANUP_COUNT", "2")
+    try:
+        count = int(raw_count)
+    except (TypeError, ValueError) as error:
+        raise ValueError(
+            "STREAM_DAILY_CLEANUP_COUNT must be a non-negative integer."
+        ) from error
+    if count < 0:
+        raise ValueError(
+            "STREAM_DAILY_CLEANUP_COUNT must be a non-negative integer."
+        )
+    return count
 
 
 def _get_storage_warning_percent():
@@ -428,11 +518,14 @@ def save_stream_file(source_path, base_url=None, cache_dir=None, max_size_mb=Non
             limit_bytes = _get_storage_limit_bytes()
             used_bytes = _directory_size(data_dir)
             if used_bytes + file_size > limit_bytes:
-                raise StreamStorageLimitError(
-                    "Persistent storage limit reached "
-                    f"({used_bytes / (1024 * 1024):.1f} MB used of "
-                    f"{limit_bytes / (1024 * 1024):.0f} MB)."
-                )
+                _evict_for_stream_capacity(file_size)
+                used_bytes = _directory_size(data_dir)
+                if used_bytes + file_size > limit_bytes:
+                    raise StreamStorageLimitError(
+                        "Persistent storage limit reached "
+                        f"({used_bytes / (1024 * 1024):.1f} MB used of "
+                        f"{limit_bytes / (1024 * 1024):.0f} MB)."
+                    )
         shutil.copy2(source_path, target_path)
 
     base_url = get_public_base_url(base_url)
@@ -521,6 +614,8 @@ def append_stream_link(
         "status": "approved",
         "expires_at": stream_link_expiry_iso(),
     }
+    if folder:
+        entry["folder"] = str(folder).strip()[:120]
     if folder:
         entry["folder"] = folder
     if folder and not any(
@@ -619,6 +714,7 @@ def add_telegram_stream_entry(
     category="General",
     date=None,
     content_hash=None,
+    folder=None,
     base_url=None,
     catalog_path=None,
     thumbnail_source_path=None,
@@ -664,6 +760,8 @@ def add_telegram_stream_entry(
         "status": "approved",
         "expires_at": stream_link_expiry_iso(),
     }
+    if folder:
+        entry["folder"] = str(folder).strip()[:120]
     if content_hash:
         entry["content_hash"] = content_hash
 
