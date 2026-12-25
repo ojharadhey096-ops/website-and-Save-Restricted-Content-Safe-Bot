@@ -658,11 +658,13 @@ async def handle_direct_media(client, message):
         chat_id,
         format_progress_bar(5, "Queued media", "Waiting for a download worker"),
     )
+    user_id = getattr(getattr(message, "from_user", None), "id", chat_id)
     try:
         await get_worker_manager().submit(
             "downloads",
             "direct_media",
             {
+                "user_id": user_id,
                 "chat_id": chat_id,
                 "message_id": message.id,
                 "status_message_id": status_message.id,
@@ -675,16 +677,30 @@ async def handle_direct_media(client, message):
 
 async def _run_direct_media_job(payload):
     chat_id = int(payload["chat_id"])
-    message = await app.get_messages(chat_id, int(payload["message_id"]))
-    status_message = await app.get_messages(chat_id, int(payload["status_message_id"]))
-    if not message or not status_message:
-        raise RuntimeError("The queued media or its status message is no longer available.")
-    await send_stream_link(
-        chat_id,
-        message,
-        status_message=status_message,
-        client=app,
-    )
+    status_message = None
+    try:
+        message = await app.get_messages(chat_id, int(payload["message_id"]))
+        status_message = await app.get_messages(
+            chat_id,
+            int(payload["status_message_id"]),
+        )
+        if not message or not status_message:
+            raise RuntimeError(
+                "The queued media or its status message is no longer available."
+            )
+        await send_stream_link(
+            chat_id,
+            message,
+            status_message=status_message,
+            client=app,
+        )
+    except asyncio.CancelledError:
+        if status_message is not None:
+            try:
+                await status_message.delete()
+            except Exception:
+                logger.exception("Could not delete cancelled media status message.")
+        raise
 
 
 register_handler("direct_media", _run_direct_media_job)

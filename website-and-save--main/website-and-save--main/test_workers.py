@@ -73,6 +73,7 @@ def test_running_tasks_are_recovered_and_failed_tasks_do_not_block_queue(
 ):
     database_path = tmp_path / "recovery.sqlite3"
     monkeypatch.setenv("TASK_QUEUE_DB", str(database_path))
+    monkeypatch.setenv("TASK_RETRY_DELAY_SECONDS", "0")
     store = SQLiteTaskStore(str(database_path))
     store.initialize()
     store.enqueue(
@@ -114,6 +115,74 @@ def test_running_tasks_are_recovered_and_failed_tasks_do_not_block_queue(
             assert counts["done"] == 2
             assert counts["failed"] == 0
             assert attempts["retry"] == 2
+        finally:
+            await manager.stop()
+
+    asyncio.run(run())
+
+
+def test_permanent_failure_is_not_retried(tmp_path, monkeypatch):
+    monkeypatch.setenv("TASK_QUEUE_DB", str(tmp_path / "permanent.sqlite3"))
+    monkeypatch.setenv("TASK_RETRY_DELAY_SECONDS", "0")
+    manager = BackgroundWorkers()
+    attempts = {"count": 0}
+
+    async def handler(_payload):
+        attempts["count"] += 1
+        raise RuntimeError("invalid destination")
+
+    register_handler("test_permanent", handler)
+
+    async def run():
+        await manager.start()
+        try:
+            await manager.submit(
+                "downloads",
+                "test_permanent",
+                {"user_id": 3},
+            )
+            for _ in range(100):
+                counts = await manager.counts()
+                if counts["failed"] == 1:
+                    break
+                await asyncio.sleep(0.01)
+            assert counts["failed"] == 1
+            assert attempts["count"] == 1
+        finally:
+            await manager.stop()
+
+    asyncio.run(run())
+
+
+def test_cancel_all_user_cancels_active_handler(tmp_path, monkeypatch):
+    monkeypatch.setenv("TASK_QUEUE_DB", str(tmp_path / "cancel.sqlite3"))
+    manager = BackgroundWorkers()
+    started = asyncio.Event()
+    never_finish = asyncio.Event()
+
+    async def handler(_payload):
+        started.set()
+        await never_finish.wait()
+
+    register_handler("test_cancel", handler)
+
+    async def run():
+        await manager.start()
+        try:
+            await manager.submit(
+                "downloads",
+                "test_cancel",
+                {"user_id": 42},
+            )
+            await asyncio.wait_for(started.wait(), timeout=2)
+            cancelled = await manager.cancel_all_user(42)
+            assert cancelled >= 1
+            for _ in range(100):
+                counts = await manager.counts(42)
+                if counts["cancelled"] == 1:
+                    break
+                await asyncio.sleep(0.01)
+            assert counts["cancelled"] == 1
         finally:
             await manager.stop()
 

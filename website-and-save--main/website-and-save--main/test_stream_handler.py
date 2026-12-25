@@ -223,7 +223,12 @@ def test_direct_media_is_persistently_queued(monkeypatch):
         (
             "downloads",
             "direct_media",
-            {"chat_id": 123, "message_id": 456, "status_message_id": 789},
+            {
+                "user_id": 123,
+                "chat_id": 123,
+                "message_id": 456,
+                "status_message_id": 789,
+            },
         )
     ]
 

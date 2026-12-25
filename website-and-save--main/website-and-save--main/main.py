@@ -377,12 +377,29 @@ link_queue_locks = {}
 async def _run_single_link_job(payload):
     user_id = int(payload["user_id"])
     chat_id = int(payload["chat_id"])
-    request_message = await app.get_messages(chat_id, int(payload["request_message_id"]))
-    status_message = await app.get_messages(chat_id, int(payload["status_message_id"]))
-    if not request_message or not status_message:
-        raise RuntimeError("The queued request or its status message is no longer available.")
-    await safe_edit(status_message, "Processing...")
-    await _process_single_link(app, request_message, payload["link"], status_message)
+    status_message = None
+    try:
+        request_message = await app.get_messages(
+            chat_id,
+            int(payload["request_message_id"]),
+        )
+        status_message = await app.get_messages(
+            chat_id,
+            int(payload["status_message_id"]),
+        )
+        if not request_message or not status_message:
+            raise RuntimeError(
+                "The queued request or its status message is no longer available."
+            )
+        await safe_edit(status_message, "Processing...")
+        await _process_single_link(app, request_message, payload["link"], status_message)
+    except asyncio.CancelledError:
+        if status_message is not None:
+            try:
+                await status_message.delete()
+            except Exception:
+                logger.exception("Could not delete cancelled link status message.")
+        raise
 
 
 register_handler("single_link", _run_single_link_job)
@@ -1264,16 +1281,27 @@ async def _run_batch_link_job(payload):
                 )
                 if len(failed_message_ids) > 50:
                     failed_summary += f" (and {len(failed_message_ids) - 50} more)"
-                completion_message = await app.send_message(
-                    chat_id,
-                    f"✅ **Batch Processing Complete!**\n\n"
-                    f"📦 Total processed: {processed_count + len(failed_message_ids)}/{total_messages}\n"
-                    f"✅ Successful: {processed_count}\n"
-                    f"❌ Failed: {len(failed_message_ids)}"
-                    f"{failed_summary}\n\n__**Powered by safe_repo**__",
-                )
-                batch_ui_messages.append(completion_message)
+                if users_loop.get(user_id):
+                    completion_text = (
+                        f"✅ **Batch Processing Complete!**\n\n"
+                        f"📦 Total processed: {processed_count + len(failed_message_ids)}/{total_messages}\n"
+                        f"✅ Successful: {processed_count}\n"
+                        f"❌ Failed: {len(failed_message_ids)}"
+                        f"{failed_summary}\n\n__**Powered by safe_repo**__"
+                    )
+                else:
+                    completion_text = (
+                        "🛑 **Batch cancelled.**\n\n"
+                        f"📦 Processed: {processed_count + len(failed_message_ids)}/{total_messages}\n"
+                        f"✅ Successful: {processed_count}\n"
+                        f"❌ Failed: {len(failed_message_ids)}"
+                    )
+                await app.send_message(chat_id, completion_text)
                 await _delete_batch_ui_messages(batch_ui_messages)
+            except asyncio.CancelledError:
+                await _delete_batch_ui_messages(batch_ui_messages)
+                await app.send_message(chat_id, "🛑 **Batch cancelled.**")
+                raise
             except FloodWait as error:
                 await app.send_message(
                     chat_id,
@@ -1310,3 +1338,14 @@ async def stop_batch(_, message):
         )
     else:
         await app.send_message(message.chat.id, "No queued or active batch processing to stop.")
+
+
+@app.on_message(filters.command("stop"))
+async def stop_all_tasks(_, message):
+    user_id = message.from_user.id if message.from_user else message.chat.id
+    users_loop[user_id] = False
+    await get_worker_manager().cancel_all_user(user_id)
+    await app.send_message(
+        message.chat.id,
+        "🛑 All active tasks have been stopped successfully.",
+    )

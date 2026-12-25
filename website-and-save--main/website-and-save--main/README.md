@@ -69,10 +69,15 @@ admin media library to edit their details and assign folders.
 
 Single Telegram links, direct media, and `/batch` submissions are accepted into a persistent
 download-task queue. Download jobs and media uploads use separate workers. Their concurrency is
-controlled with `DOWNLOAD_CONCURRENCY` and `UPLOAD_CONCURRENCY`; these default to `2` each and
-must be raised gradually against the Railway plan and Telegram rate limits. Submission is not
+controlled with `DOWNLOAD_CONCURRENCY` and `UPLOAD_CONCURRENCY`; these default to `10` and `5`
+and should be adjusted gradually against the Railway plan and Telegram rate limits. Submission is not
 limited per user, but queue capacity is ultimately limited by the attached disk/MongoDB quota and
 Telegram API limits.
+
+Recoverable network/timeout/server errors are retried with exponential backoff. Configure the
+retry count with `TASK_MAX_RETRIES` (default `3`) and the initial delay with
+`TASK_RETRY_DELAY_SECONDS` (default `2`). Use `/stop` to immediately cancel all queued, active,
+and in-flight tasks for the current user; `/cancel` keeps its existing batch-only behavior.
 
 Set `MONGODB_URI` (or the legacy `MONGO_DB`) to use the pooled MongoDB task queue. The pool size
 is controlled by `MONGO_MAX_POOL_SIZE`. If the URI is absent or MongoDB cannot be reached at

@@ -1,4 +1,5 @@
 import asyncio
+import contextvars
 import functools
 import json
 import logging
@@ -14,6 +15,45 @@ logger = logging.getLogger(__name__)
 
 QueueHandler = Callable[[dict[str, Any]], Awaitable[None]]
 _handlers: dict[str, QueueHandler] = {}
+_task_user_id: contextvars.ContextVar[int | None] = contextvars.ContextVar(
+    "task_user_id",
+    default=None,
+)
+
+_RECOVERABLE_ERROR_NAMES = {
+    "BadGateway",
+    "ConnectionError",
+    "ConnectionResetError",
+    "GatewayTimeout",
+    "InternalServerError",
+    "NetworkError",
+    "OSError",
+    "ServerError",
+    "ServiceUnavailable",
+    "Timeout",
+    "TimeoutError",
+}
+_RECOVERABLE_ERROR_TEXT = (
+    "connection reset",
+    "connection refused",
+    "could not connect",
+    "network",
+    "server is busy",
+    "server error",
+    "temporary",
+    "timed out",
+    "timeout",
+    "unavailable",
+)
+
+
+def _is_recoverable_error(error: Exception) -> bool:
+    if isinstance(error, (asyncio.TimeoutError, ConnectionError, OSError)):
+        return True
+    if error.__class__.__name__ in _RECOVERABLE_ERROR_NAMES:
+        return True
+    message = str(error).lower()
+    return any(fragment in message for fragment in _RECOVERABLE_ERROR_TEXT)
 
 
 def _command_names_from_filter(filter_object: Any) -> set[str]:
@@ -434,7 +474,11 @@ class BackgroundWorkers:
     def __init__(self) -> None:
         self.download_concurrency = self._positive_int("DOWNLOAD_CONCURRENCY", 10)
         self.upload_concurrency = self._positive_int("UPLOAD_CONCURRENCY", 5)
-        self.max_retries = self._positive_int("TASK_MAX_RETRIES", 3)
+        self.max_retries = self._nonnegative_int("TASK_MAX_RETRIES", 3)
+        self.retry_delay = self._nonnegative_float(
+            "TASK_RETRY_DELAY_SECONDS",
+            2.0,
+        )
         self.graceful_timeout = self._positive_int("WORKER_SHUTDOWN_TIMEOUT", 30)
         self._store: Any = None
         self._tasks: list[asyncio.Task[None]] = []
@@ -445,14 +489,15 @@ class BackgroundWorkers:
         self._transfer_queues: dict[
             str,
             asyncio.Queue[
-            tuple[Callable[[], Awaitable[Any]], asyncio.Future[Any]] | None
+            tuple[Callable[[], Awaitable[Any]], asyncio.Future[Any], int | None]
+            | None
             ],
         ] = {queue: asyncio.Queue() for queue in self.QUEUES + ("uploads",)}
         self._active_tasks: dict[
             str, tuple[asyncio.Task[None], int | None, str]
         ] = {}
         self._active_transfers: dict[
-            asyncio.Future[Any], tuple[str, asyncio.Task[Any]]
+            asyncio.Future[Any], tuple[str, asyncio.Task[Any], int | None]
         ] = {}
         self._wakeups = {queue: asyncio.Event() for queue in self.QUEUES}
         self._closing = False
@@ -469,6 +514,28 @@ class BackgroundWorkers:
             raise ValueError(f"{name} must be a positive integer.") from error
         if value < 1:
             raise ValueError(f"{name} must be a positive integer.")
+        return value
+
+    @staticmethod
+    def _nonnegative_int(name: str, default: int) -> int:
+        raw = os.environ.get(name, str(default))
+        try:
+            value = int(raw)
+        except ValueError as error:
+            raise ValueError(f"{name} must be a non-negative integer.") from error
+        if value < 0:
+            raise ValueError(f"{name} must be a non-negative integer.")
+        return value
+
+    @staticmethod
+    def _nonnegative_float(name: str, default: float) -> float:
+        raw = os.environ.get(name, str(default))
+        try:
+            value = float(raw)
+        except ValueError as error:
+            raise ValueError(f"{name} must be a non-negative number.") from error
+        if value < 0:
+            raise ValueError(f"{name} must be a non-negative number.")
         return value
 
     async def start(self) -> None:
@@ -571,7 +638,9 @@ class BackgroundWorkers:
         if not self._transfer_tasks[queue] or self._upload_closing:
             raise RuntimeError(f"The {queue} transfer queue is not accepting transfers.")
         result = asyncio.get_running_loop().create_future()
-        await self._transfer_queues[queue].put((operation, result))
+        await self._transfer_queues[queue].put(
+            (operation, result, _task_user_id.get())
+        )
         try:
             return await result
         except asyncio.CancelledError:
@@ -588,11 +657,11 @@ class BackgroundWorkers:
             try:
                 if item is None:
                     return
-                operation, result = item
+                operation, result, user_id = item
                 if result.cancelled():
                     continue
                 transfer_task = asyncio.create_task(operation())
-                self._active_transfers[result] = (queue, transfer_task)
+                self._active_transfers[result] = (queue, transfer_task, user_id)
                 try:
                     value = await transfer_task
                 except asyncio.CancelledError:
@@ -627,6 +696,7 @@ class BackgroundWorkers:
 
             task = asyncio.current_task()
             handler_task = None
+            user_token = None
             try:
                 payload = dict(job["payload"])
                 payload["_task_id"] = job["id"]
@@ -635,6 +705,7 @@ class BackgroundWorkers:
                 handler = _handlers.get(job["handler"])
                 if handler is None:
                     raise RuntimeError(f"Task handler is not registered: {job['handler']}")
+                user_token = _task_user_id.set(payload.get("user_id"))
                 handler_task = asyncio.create_task(
                     handler(payload),
                     name=f"task-{job['id']}",
@@ -653,7 +724,11 @@ class BackgroundWorkers:
                     await self._call_store("release", job["id"])
                     raise
             except Exception as error:
-                retry = job["attempts"] < self.max_retries and not self._closing
+                retry = (
+                    job["attempts"] <= self.max_retries
+                    and _is_recoverable_error(error)
+                    and not self._closing
+                )
                 logger.exception(
                     "Background task failed: id=%s queue=%s attempt=%d retry=%s",
                     job["id"],
@@ -661,12 +736,18 @@ class BackgroundWorkers:
                     job["attempts"],
                     retry,
                 )
+                if retry and self.retry_delay:
+                    await asyncio.sleep(
+                        self.retry_delay * (2 ** (job["attempts"] - 1))
+                    )
                 await self._call_store("retry", job["id"], str(error), retry)
                 if retry:
                     self._wakeups[queue].set()
             else:
                 await self._call_store("finish", job["id"])
             finally:
+                if user_token is not None:
+                    _task_user_id.reset(user_token)
                 self._active_tasks.pop(job["id"], None)
 
     async def counts(self, user_id: int | None = None) -> dict[str, int]:
@@ -693,6 +774,28 @@ class BackgroundWorkers:
             wakeup.set()
         return cancelled
 
+    async def cancel_all_user(self, user_id: int) -> int:
+        """Cancel queued, active, and in-flight transfer work for one user."""
+        if self._store is None:
+            raise RuntimeError("Background workers have not been started.")
+        cancelled = await self._call_store("cancel_user", user_id)
+        active_tasks = tuple(self._active_tasks.items())
+        for task_id, (task, active_user_id, _) in active_tasks:
+            if active_user_id == user_id and not task.done():
+                task.cancel()
+                cancelled += 1
+                logger.info("Cancelling active task: id=%s user=%s", task_id, user_id)
+        active_transfers = tuple(self._active_transfers.items())
+        for result, (_, transfer_task, transfer_user_id) in active_transfers:
+            if transfer_user_id == user_id and not transfer_task.done():
+                transfer_task.cancel()
+                if not result.done():
+                    result.cancel()
+                cancelled += 1
+        for wakeup in self._wakeups.values():
+            wakeup.set()
+        return cancelled
+
     async def _call_store(self, method_name: str, *args: Any) -> Any:
         method = getattr(self._store, method_name)
         if self.backend == "sqlite":
@@ -711,7 +814,8 @@ class BackgroundWorkers:
                 queue: {
                     "waiting": self._transfer_queues[queue].qsize(),
                     "active": sum(
-                        1 for active_queue, _ in self._active_transfers.values()
+                        1
+                        for active_queue, _, _ in self._active_transfers.values()
                         if active_queue == queue
                     ),
                 }

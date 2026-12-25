@@ -14,6 +14,10 @@ class FakeWorkerManager:
     async def counts(self, _user_id=None):
         return {"pending": 1, "running": 0}
 
+    async def cancel_all_user(self, user_id):
+        self.cancelled_user = user_id
+        return 2
+
 
 class FakeStatusMessage:
     id = 50
@@ -49,6 +53,26 @@ def test_single_link_queues_without_asking_for_destination(monkeypatch):
 
     assert manager.submissions[0][0:2] == ("downloads", "single_link")
     assert manager.submissions[0][2]["link"] == "https://t.me/source/10"
+
+
+def test_stop_cancels_all_user_tasks_and_confirms(monkeypatch):
+    manager = FakeWorkerManager()
+    message = FakeMessage("/stop")
+    sent_messages = []
+
+    async def send_message(_chat_id, text):
+        sent_messages.append(text)
+
+    monkeypatch.setattr(bot_main, "get_worker_manager", lambda: manager)
+    monkeypatch.setattr(bot_main.app, "send_message", send_message)
+
+    asyncio.run(bot_main.stop_all_tasks(None, message))
+
+    assert manager.cancelled_user == 123
+    assert bot_main.users_loop[123] is False
+    assert sent_messages == [
+        "🛑 All active tasks have been stopped successfully."
+    ]
 
 
 def test_batch_no_uses_configured_default_destination(monkeypatch):
