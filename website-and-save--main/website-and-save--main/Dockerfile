@@ -1,4 +1,8 @@
 FROM python:3.10-slim-bookworm
+ENV PORT=8080
+ENV STREAM_DATA_DIR=/app/data
+ENV PUBLIC_BASE_URL=https://radheyojha9.up.railway.app
+ENV WEBSITE_URL=https://radheyojha9.up.railway.app
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends git curl ffmpeg wget bash \
 	&& rm -rf /var/lib/apt/lists/*

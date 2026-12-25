@@ -28,7 +28,7 @@ OWNER_ID = [8552899459]
 # Do not include a port - Railway maps the public URL to the app port automatically.
 WEBSITE_URL = os.environ.get(
     "WEBSITE_URL",
-    "https://website-and-save-production-a359f624.up.railway.app",
+    "https://radheyojha9.up.railway.app",
 ).strip()
 
 MONGO_DB = (os.environ.get("MONGODB_URI") or os.environ.get("MONGO_DB") or "").strip()

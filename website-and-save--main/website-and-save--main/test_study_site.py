@@ -342,6 +342,14 @@ def test_build_video_index_includes_pending_links_but_keeps_rejected_hidden(tmp_
             "category": "History",
             "description": "Folder: Archive",
         },
+        {
+            "token": "expired",
+            "title": "Expired lesson",
+            "subject": "History",
+            "category": "History",
+            "folder": "Archive",
+            "expires_at": "2000-01-01T00:00:00+00:00",
+        },
     ]), encoding="utf-8")
 
     index = build_video_index(str(catalog_path))

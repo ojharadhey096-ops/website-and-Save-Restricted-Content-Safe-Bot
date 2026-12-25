@@ -1,6 +1,7 @@
 import os
 import sys
 import tempfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -16,6 +17,7 @@ from safe_repo.core.media_links import (
     get_stream_thumbnail_path,
     get_stream_storage_status,
     is_public_base_url_configured,
+    is_stream_link_expired,
     read_stream_entries,
     StreamStorageLimitError,
 )
@@ -237,7 +239,7 @@ def test_public_base_url_detection(monkeypatch):
     monkeypatch.delenv("WEBSITE_URL", raising=False)
 
     assert get_public_base_url() == (
-        "https://website-and-save-production-a359f624.up.railway.app"
+        "https://radheyojha9.up.railway.app"
     )
     assert is_public_base_url_configured() is True
 
@@ -313,6 +315,25 @@ def test_telegram_stream_entry_creates_website_player_and_deduplicates(tmp_path)
     assert entries[0]["source"] == "telegram"
     assert entries[0]["telegram_url"] == "https://t.me/streamchannel/2764?embed=1"
     assert entries[0]["status"] == "approved"
+
+
+def test_generated_stream_link_expires_after_24_hours(tmp_path):
+    catalog_path = tmp_path / "catalog.json"
+    append_stream_link(
+        "https://radheyojha9.up.railway.app/player/abc",
+        "https://radheyojha9.up.railway.app/stream/abc",
+        token="abc",
+        catalog_path=str(catalog_path),
+    )
+    entry = read_stream_entries(catalog_path=str(catalog_path))[0]
+    expires_at = datetime.fromisoformat(entry["expires_at"])
+    created_at = datetime.fromisoformat(entry["timestamp"]).replace(tzinfo=timezone.utc)
+    validity = expires_at - created_at
+    assert timedelta(hours=23, minutes=59) < validity < timedelta(hours=24, minutes=1)
+    assert not is_stream_link_expired(entry)
+    assert is_stream_link_expired(
+        {"expires_at": (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()}
+    )
 
 
 def test_add_youtube_catalog_entry_is_public_and_idempotent(tmp_path):

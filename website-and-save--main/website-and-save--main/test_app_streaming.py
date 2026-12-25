@@ -234,6 +234,22 @@ def test_player_page_offers_1080p_and_extended_playback_controls(monkeypatch):
     assert "Made by Rk" in page
 
 
+def test_expired_stream_link_returns_not_found(monkeypatch):
+    token = "d" * 32
+    monkeypatch.setattr(
+        app_module,
+        "get_stream_entry",
+        lambda _token: {
+            "status": "approved",
+            "expires_at": "2000-01-01T00:00:00+00:00",
+        },
+    )
+
+    response = app.test_client().get(f"/player/{token}")
+
+    assert response.status_code == 404
+
+
 def test_1080p_quality_endpoint_serves_variant(monkeypatch, tmp_path):
     token = "b" * 32
     variant = tmp_path / "1080p.mp4"

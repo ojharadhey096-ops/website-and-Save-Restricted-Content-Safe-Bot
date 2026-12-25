@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode
 
-from safe_repo.core.media_links import get_catalog_path
+from safe_repo.core.media_links import get_catalog_path, is_stream_link_expired
 
 
 def _get_catalog_path(catalog_path: Optional[str] = None) -> str:
@@ -107,6 +107,8 @@ def load_catalog_entries(catalog_path: Optional[str] = None) -> List[Dict[str, A
                 "player_url": player_url,
                 "stream_url": stream_url,
                 "watch_url": _build_watch_url(token),
+                "expires_at": str(raw_entry.get("expires_at") or "").strip(),
+                "expired": is_stream_link_expired(raw_entry),
             }
         )
 
@@ -116,7 +118,9 @@ def load_catalog_entries(catalog_path: Optional[str] = None) -> List[Dict[str, A
 def build_video_index(catalog_path: Optional[str] = None, subject: Optional[str] = None, date: Optional[str] = None, q: Optional[str] = None, folder: Optional[str] = None) -> Dict[str, Any]:
     """Build a study-site index from catalog entries and optional filters."""
     videos = [
-        video for video in load_catalog_entries(catalog_path)
+        video
+        for video in load_catalog_entries(catalog_path)
+        if not video.get("expired")
         if video.get("status") != "rejected"
     ]
 

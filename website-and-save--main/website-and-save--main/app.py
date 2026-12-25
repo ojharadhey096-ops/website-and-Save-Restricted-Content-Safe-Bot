@@ -19,6 +19,7 @@ from safe_repo.core.media_links import (
   get_stream_thumbnail_path,
   read_stream_entries,
   get_stream_entry,
+  is_stream_link_expired,
 )
 from safe_repo.web.admin import (
     admin_dashboard_view,
@@ -576,6 +577,8 @@ def study_watch_page(token):
 
     if not video:
         abort(404)
+    if video.get("expired") or is_stream_link_expired(video):
+        abort(404)
     if str(video.get("status") or "approved").lower() == "rejected" and not is_admin():
         abort(404)
     if video.get("source") == "youtube" and not re.fullmatch(
@@ -952,6 +955,8 @@ def build_quality_variant(source_path, token, quality):
 def _require_published_or_admin(token):
     catalog_entry = get_stream_entry(token)
     if not catalog_entry:
+        abort(404)
+    if is_stream_link_expired(catalog_entry):
         abort(404)
     if (
         str(catalog_entry.get("status") or "approved").lower() == "rejected"

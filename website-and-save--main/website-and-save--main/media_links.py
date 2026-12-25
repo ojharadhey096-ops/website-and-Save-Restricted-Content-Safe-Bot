@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import threading
 import uuid
-from datetime import datetime as dt
+from datetime import datetime as dt, timedelta, timezone
 from pathlib import Path
 from typing import Optional, Dict, List
 from urllib.parse import urlparse
@@ -21,6 +21,7 @@ _CACHE_MIGRATIONS = set()
 DEFAULT_STREAM_STORAGE_LIMIT_MB = 500
 DEFAULT_STREAM_STORAGE_WARNING_PERCENT = 80
 MAX_STREAM_THUMBNAIL_BYTES = 200 * 1024
+STREAM_LINK_TTL_SECONDS = 24 * 60 * 60
 logger = logging.getLogger(__name__)
 
 
@@ -244,7 +245,7 @@ def get_public_base_url(base_url=None):
             value = candidate
             break
         if not value:
-            value = "https://website-and-save-production-a359f624.up.railway.app"
+            value = "https://radheyojha9.up.railway.app"
 
     if value:
         if not value.startswith(("http://", "https://")):
@@ -263,6 +264,38 @@ def is_public_base_url_configured():
         and bool(hostname)
         and hostname not in {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
     )
+
+
+def get_stream_link_expiry(entry):
+    """Return a stream link's UTC expiry time, or None for legacy permanent links."""
+    expires_at = str((entry or {}).get("expires_at") or "").strip()
+    if not expires_at:
+        return None
+    try:
+        parsed = dt.fromisoformat(expires_at.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def is_stream_link_expired(entry, now=None):
+    """Return whether a generated link has passed its 24-hour validity period."""
+    expires_at = get_stream_link_expiry(entry)
+    if expires_at is None:
+        return False
+    current_time = now or dt.now(timezone.utc)
+    if current_time.tzinfo is None:
+        current_time = current_time.replace(tzinfo=timezone.utc)
+    return current_time.astimezone(timezone.utc) >= expires_at
+
+
+def stream_link_expiry_iso():
+    """Create the UTC expiry timestamp for a newly generated website link."""
+    return (
+        dt.now(timezone.utc) + timedelta(seconds=STREAM_LINK_TTL_SECONDS)
+    ).isoformat()
 
 
 def create_stream_thumbnail(source_path, token, base_url=None):
@@ -486,6 +519,7 @@ def append_stream_link(
         "stream_url": stream_url,
         "thumbnail_url": str(thumbnail_url or ""),
         "status": "approved",
+        "expires_at": stream_link_expiry_iso(),
     }
     if folder:
         entry["folder"] = folder
@@ -628,6 +662,7 @@ def add_telegram_stream_entry(
         "stream_url": "",
         "thumbnail_url": thumbnail_url,
         "status": "approved",
+        "expires_at": stream_link_expiry_iso(),
     }
     if content_hash:
         entry["content_hash"] = content_hash
