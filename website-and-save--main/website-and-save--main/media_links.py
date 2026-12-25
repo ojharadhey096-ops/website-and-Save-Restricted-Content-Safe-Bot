@@ -22,6 +22,7 @@ DEFAULT_STREAM_STORAGE_LIMIT_MB = 250
 DEFAULT_STREAM_STORAGE_WARNING_PERCENT = 80
 MAX_STREAM_THUMBNAIL_BYTES = 200 * 1024
 STREAM_LINK_TTL_SECONDS = 24 * 60 * 60
+DEFAULT_PUBLIC_BASE_URL = "https://radheyojha9.up.railway.app"
 logger = logging.getLogger(__name__)
 
 
@@ -335,11 +336,15 @@ def get_public_base_url(base_url=None):
             value = candidate
             break
         if not value:
-            value = "https://radheyojha9.up.railway.app"
+            value = DEFAULT_PUBLIC_BASE_URL
 
     if value:
         if not value.startswith(("http://", "https://")):
             value = f"https://{value}"
+        parsed = urlparse(value)
+        hostname = (parsed.hostname or "").lower()
+        if hostname == "radheyojha9.up.railway.app":
+            return f"https://{hostname}"
         return value.rstrip("/")
 
     return "http://127.0.0.1:5000"

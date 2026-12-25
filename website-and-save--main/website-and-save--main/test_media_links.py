@@ -330,6 +330,16 @@ def test_public_base_url_uses_railway_website_url_without_a_port(monkeypatch):
     )
 
 
+def test_public_base_url_normalizes_railway_port(monkeypatch):
+    monkeypatch.setenv(
+        "PUBLIC_BASE_URL",
+        "https://radheyojha9.up.railway.app:8080",
+    )
+
+    assert get_public_base_url() == "https://radheyojha9.up.railway.app"
+    assert is_public_base_url_configured() is True
+
+
 def test_telegram_stream_entry_creates_website_player_and_deduplicates(tmp_path):
     catalog_path = tmp_path / "catalog.json"
     first = add_telegram_stream_entry(
